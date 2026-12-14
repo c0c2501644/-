@@ -1,0 +1,6 @@
+{
+  "name": "八王子駅周辺 避難所充足率・備蓄日数シミュレーター",
+  "description": "人流データ（平日パターン）から八王子駅周辺の推定避難者数・避難所充足率・備蓄持ち日数を推計し、余力ある避難所を推薦する防災シミュレーションプロトタイプ",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
