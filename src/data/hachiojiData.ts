@@ -21,6 +21,22 @@ export interface ConditionMeta {
   cautionNote: string;
 }
 
+/**
+ * 八王子市の市域をおおまかに囲む長方形(南西, 北東)。
+ * 市の西端は陣馬山付近、東端は南大沢・堀之内付近、北端は恩方、南端は相原付近。
+ * 境界の形で切り抜くのではなく、地図の表示範囲を決めるためのおおよその値。
+ */
+export const HACHIOJI_CITY_BOUNDS: [[number, number], [number, number]] = [
+  [35.59, 139.16],
+  [35.73, 139.43],
+];
+
+/** 地図を動かせる範囲: 市域に周辺の余白を足したもの */
+export const MAP_MAX_BOUNDS: [[number, number], [number, number]] = [
+  [HACHIOJI_CITY_BOUNDS[0][0] - 0.04, HACHIOJI_CITY_BOUNDS[0][1] - 0.05],
+  [HACHIOJI_CITY_BOUNDS[1][0] + 0.04, HACHIOJI_CITY_BOUNDS[1][1] + 0.05],
+];
+
 export const SCENARIO_CONDITIONS: ConditionMeta[] = [
   {
     key: '基準_指定20施設',
