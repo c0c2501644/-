@@ -7,6 +7,41 @@
 
 ---
 
+## 開発の進め方(全員必読)
+
+**main に直接 push しないでください。** どんな変更も「issue → ブランチ → PR」の順で進めます。
+
+1. **issue を作る**
+   - 何をするか、何をしないかを書き、担当者(自分)をアサインする。
+   - 作業を始める前に、同じ内容の issue がないか確認する。
+   ```bash
+   gh issue create --title "..." --assignee @me
+   ```
+2. **ブランチを切る**
+   - main の最新から、`<issue番号>-<短い説明>` の名前で作る(例: `1-general-user-ui`)。
+   ```bash
+   git switch main && git pull
+   git switch -c <issue番号>-<短い説明>
+   ```
+3. **実装してコミットする**
+   - コミットメッセージは `feat:` `fix:` `docs:` `refactor:` などで始める(例: `docs: README に開発手順を追加`)。
+   - push の前に `npm run lint`(または `bun run lint`)が通ることを確認する。
+4. **PR を出す**
+   - 本文に `Closes #<issue番号>` を書いて issue と紐付ける(マージすると issue が自動で閉じる)。
+   ```bash
+   git push -u origin HEAD
+   gh pr create --fill
+   ```
+5. **レビューしてマージする**
+   - 作った本人以外のメンバーが確認してからマージする。
+   - main が先に進んでコンフリクトしたら、PR を出した人が解消する。
+
+### 注意
+- 収集データの原本(Drive の共有フォルダの中身)はリポジトリに入れない。再配布に条件がつくものがあるため。
+- 施設ごとの備蓄など、まだ取得できていない値は 0 として扱わず「不明」と表示する。
+
+---
+
 ## 主な機能・画面構成
 
 上部ナビゲーションは5つのビューで構成されています。
@@ -109,12 +144,13 @@
 ## 開発・ビルド手順
 
 ### 必要環境
-- Node.js（推奨: LTS）
+- Node.js（推奨: LTS）または [bun](https://bun.sh)
 
 ### インストール・開発サーバー起動
 ```bash
 npm install
 npm run dev
+# bun の場合: bun install && bun --bun run dev
 ```
 開発サーバーはポート `3000`（`--host 0.0.0.0`）で起動します。
 
