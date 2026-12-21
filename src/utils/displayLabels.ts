@@ -68,15 +68,18 @@ export function walkingMinutesTo(
   return Math.max(1, Math.ceil(walking / params.walkingSpeedMetersPerMin));
 }
 
+/**
+ * Google マップの徒歩経路のリンク。
+ * 端末の現在地(GPS)から探しているときは、出発地を URL に入れない。
+ * Google マップが自分で現在地を出発地にするので、利用者の座標を URL で渡さずに済む。
+ */
 export function googleMapsWalkingUrl(
-  from: { lat: number; lng: number },
+  from: { lat: number; lng: number; isDeviceLocation?: boolean },
   to: { lat: number; lng: number }
 ): string {
-  const q = new URLSearchParams({
-    api: '1',
-    origin: `${from.lat},${from.lng}`,
-    destination: `${to.lat},${to.lng}`,
-    travelmode: 'walking',
-  });
+  const q = new URLSearchParams({ api: '1' });
+  if (!from.isDeviceLocation) q.set('origin', `${from.lat},${from.lng}`);
+  q.set('destination', `${to.lat},${to.lng}`);
+  q.set('travelmode', 'walking');
   return `https://www.google.com/maps/dir/?${q.toString()}`;
 }

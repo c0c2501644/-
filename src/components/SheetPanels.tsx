@@ -11,7 +11,7 @@ import {
   walkingMinutesTo,
 } from '../utils/displayLabels';
 
-type LatLng = { lat: number; lng: number };
+type LatLng = { lat: number; lng: number; isDeviceLocation?: boolean };
 
 export function CrowdBadge({ result }: { result: ShelterSimulationResult }) {
   const meta = CROWD_META[getCrowdLevel(result)];

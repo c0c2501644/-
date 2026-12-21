@@ -60,7 +60,7 @@ const AREA_RADIUS_M =
     )
   ) + 1000;
 
-type Origin = { lat: number; lng: number; label: string };
+type Origin = { lat: number; lng: number; label: string; isDeviceLocation?: boolean };
 type Mode =
   | { kind: 'locating' }
   | { kind: 'choose'; reason: 'denied' | 'outside' | 'unavailable' | 'change' }
@@ -127,7 +127,7 @@ export default function App() {
           setMode({ kind: 'choose', reason: 'outside' });
           return;
         }
-        applyOrigin({ lat, lng, label: '現在地' });
+        applyOrigin({ lat, lng, label: '現在地', isDeviceLocation: true });
       },
       (err) => {
         setMode({
@@ -151,7 +151,7 @@ export default function App() {
    * 現在地をまだ使っていない場合だけ、最初と同じ流れ(許可を求める)にする。
    */
   const locateMe = () => {
-    if (origin?.label !== '現在地') {
+    if (!origin?.isDeviceLocation) {
       requestGps();
       return;
     }
@@ -159,7 +159,7 @@ export default function App() {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         const { latitude: lat, longitude: lng } = pos.coords;
-        setOrigin({ lat, lng, label: '現在地' });
+        setOrigin({ lat, lng, label: '現在地', isDeviceLocation: true });
         focusOn(lat, lng, snap);
       },
       () => {},
