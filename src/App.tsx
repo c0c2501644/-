@@ -1,486 +1,346 @@
-import { useMemo, useState } from 'react';
-import { ArrowUpRight, Layers, MapPin, Navigation } from 'lucide-react';
+import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { LocateFixed, Menu } from 'lucide-react';
 import {
   DEFAULT_SIMULATION_PARAMS,
+  HACHIOJI_STATION_CENTER,
   PRESET_LOCATIONS,
-  SCENARIO_CONDITIONS,
   T11_DATA,
 } from './data/hachiojiData';
+import { ScenarioConditionKey } from './types/simulation';
 import {
-  PresetLocation,
-  ScenarioConditionKey,
-  SimulationParameters,
-} from './types/simulation';
-import {
-  getOccupancyMeta,
-  getOpeningStatusBadge,
+  calculateHaversineMeters,
   getRecommendedShelters,
   runT11Simulation,
 } from './utils/simulationEngine';
-import { AppView, TopNav } from './components/TopNav';
-import { ShelterMap } from './components/ShelterMap';
-import { ShelterDetailPanel } from './components/ShelterDetailPanel';
-import { RouteComparisonView } from './components/RouteComparisonView';
-import { RecommendationView } from './components/RecommendationView';
-import { AuditView } from './components/AuditView';
-import { FacilitiesStockpileView } from './components/FacilitiesStockpileView';
+import { DisasterType } from './utils/displayLabels';
+import { ShelterMap, ShelterMapHandle } from './components/ShelterMap';
+import {
+  BottomSheet,
+  SheetSnap,
+  sheetInset,
+  useViewportHeight,
+} from './components/BottomSheet';
+import {
+  DetailPanel,
+  LocationChooser,
+  PickingPanel,
+  PlacePreset,
+  ResultsPanel,
+} from './components/SheetPanels';
+import { MenuDrawer } from './components/MenuDrawer';
+
+/** 一般の画面の「地震」「大雨・洪水」と、データの比較条件の対応 */
+const DISASTER_CONDITION: Record<DisasterType, ScenarioConditionKey> = {
+  earthquake: '基準_指定20施設',
+  flood: '洪水○_指定避難所',
+};
+
+function disasterOf(key: ScenarioConditionKey): DisasterType {
+  return key === '基準_指定20施設' ? 'earthquake' : 'flood';
+}
+
+/** 一般の利用者に見せる「近くの場所」。検証用の地点は出さない */
+const PLACE_PRESETS: PlacePreset[] = (
+  [
+    ['loc-jr-north-deck', 'JR八王子駅 北口'],
+    ['loc-jr-south-cross', 'JR八王子駅 南口'],
+    ['loc-yokoyama-po', '横山町郵便局の前'],
+    ['loc-koyasu-park', '子安公園通り'],
+  ] as const
+).flatMap(([id, name]) => {
+  const p = PRESET_LOCATIONS.find((x) => x.id === id);
+  return p ? [{ id, name, lat: p.lat, lng: p.lng }] : [];
+});
+
+/** 対象エリア: 駅から最も遠い避難所までの距離 + 1km */
+const AREA_RADIUS_M =
+  Math.max(
+    ...T11_DATA.shelters.map((s) =>
+      calculateHaversineMeters(HACHIOJI_STATION_CENTER.lat, HACHIOJI_STATION_CENTER.lng, s.lat, s.lng)
+    )
+  ) + 1000;
+
+type Origin = { lat: number; lng: number; label: string; isDeviceLocation?: boolean };
+type Mode =
+  | { kind: 'locating' }
+  | { kind: 'choose'; reason: 'denied' | 'outside' | 'unavailable' | 'change' }
+  | { kind: 'picking' }
+  | { kind: 'results' }
+  | { kind: 'detail'; shelterId: string };
 
 export default function App() {
-  const [activeView, setActiveView] = useState<AppView>('map');
-  const [conditionKey, setConditionKey] =
-    useState<ScenarioConditionKey>('基準_指定20施設');
-  const [selectedEventId, setSelectedEventId] = useState<string>('T2024_10');
-  const [params, setParams] = useState<SimulationParameters>(
-    DEFAULT_SIMULATION_PARAMS
-  );
+  const params = DEFAULT_SIMULATION_PARAMS;
+  const [conditionKey, setConditionKey] = useState<ScenarioConditionKey>(DISASTER_CONDITION.earthquake);
+  const [origin, setOrigin] = useState<Origin | null>(null);
+  const [mode, setMode] = useState<Mode>({ kind: 'locating' });
+  const [snap, setSnap] = useState<SheetSnap>('half');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const mapRef = useRef<ShelterMapHandle>(null);
+  const vh = useViewportHeight();
 
-  // Default highlight: 第四小学校 (demonstrates 0 evacuees opened in 2024 Typhoon 10 & 4/5/6 min test)
-  const [selectedShelterId, setSelectedShelterId] = useState<string | null>(
-    'E1320100143111'
-  );
-  const [routeTargetShelterId, setRouteTargetShelterId] = useState<
-    string | null
-  >(null);
-  const [focusTrigger, setFocusTrigger] = useState(0);
-
-  const [currentLocation, setCurrentLocation] = useState<{
-    id?: string;
-    name: string;
-    lat: number;
-    lng: number;
-  }>({
-    id: PRESET_LOCATIONS[0].id,
-    name: PRESET_LOCATIONS[0].name,
-    lat: PRESET_LOCATIONS[0].lat,
-    lng: PRESET_LOCATIONS[0].lng,
-  });
-
-  const [isPickingLocation, setIsPickingLocation] = useState(false);
-  const [showWalkRadius, setShowWalkRadius] = useState(true);
-  const [showCensusMeshes, setShowCensusMeshes] = useState(false);
-  const [showFloodSpots, setShowFloodSpots] = useState(true);
-  const [showGmapTests, setShowGmapTests] = useState(true);
-
-  const { shelterResults, summary } = useMemo(
-    () => runT11Simulation(conditionKey, selectedEventId, params),
-    [conditionKey, selectedEventId, params]
+  const { shelterResults } = useMemo(
+    () => runT11Simulation(conditionKey, '', params),
+    [conditionKey, params]
   );
 
   const { recommended, nearestAlternative } = useMemo(
     () =>
-      getRecommendedShelters(
-        currentLocation.lat,
-        currentLocation.lng,
-        shelterResults,
-        params,
-        5,
-        3
-      ),
-    [currentLocation, shelterResults, params]
+      origin
+        ? getRecommendedShelters(origin.lat, origin.lng, shelterResults, params, 5, 3)
+        : { recommended: [], nearestAlternative: null },
+    [origin, shelterResults, params]
   );
 
-  const selectedShelterResult = useMemo(
-    () =>
-      shelterResults.find((r) => r.shelter.commonId === selectedShelterId) ??
-      null,
-    [shelterResults, selectedShelterId]
+  const recommendedIds = useMemo(
+    () => recommended.map((r) => r.shelterResult.shelter.commonId),
+    [recommended]
   );
 
-  const sortedShelters = useMemo(() => {
-    return [...shelterResults].sort((a, b) => {
-      if (a.isCandidateInMode !== b.isCandidateInMode) {
-        return a.isCandidateInMode ? -1 : 1;
-      }
-      return (b.occupancyRate ?? -1) - (a.occupancyRate ?? -1);
-    });
-  }, [shelterResults]);
-
-  const walkRadiusMeters = Math.round(
-    (5 * params.walkingSpeedMetersPerMin) / params.roadDetourFactor
+  const focusOn = useCallback(
+    (lat: number, lng: number, nextSnap: SheetSnap, zoom?: number) => {
+      mapRef.current?.focus(lat, lng, zoom, sheetInset(nextSnap, vh));
+    },
+    [vh]
   );
 
-  const activeCondMeta = SCENARIO_CONDITIONS.find((c) => c.key === conditionKey);
+  const applyOrigin = useCallback(
+    (o: Origin) => {
+      setOrigin(o);
+      setMode({ kind: 'results' });
+      setSnap('half');
+      focusOn(o.lat, o.lng, 'half', 16);
+    },
+    [focusOn]
+  );
 
-  const handleStartPickLocation = () => {
-    setActiveView('map');
-    setIsPickingLocation((prev) => !prev);
+  const requestGps = useCallback(() => {
+    if (!('geolocation' in navigator)) {
+      setMode({ kind: 'choose', reason: 'unavailable' });
+      return;
+    }
+    setMode({ kind: 'locating' });
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude: lat, longitude: lng } = pos.coords;
+        const d = calculateHaversineMeters(HACHIOJI_STATION_CENTER.lat, HACHIOJI_STATION_CENTER.lng, lat, lng);
+        if (d > AREA_RADIUS_M) {
+          setMode({ kind: 'choose', reason: 'outside' });
+          return;
+        }
+        applyOrigin({ lat, lng, label: '現在地', isDeviceLocation: true });
+      },
+      (err) => {
+        setMode({
+          kind: 'choose',
+          reason: err.code === err.PERMISSION_DENIED ? 'denied' : 'unavailable',
+        });
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 }
+    );
+  }, [applyOrigin]);
+
+  // 起動したらすぐ現在地を求める(画面の回転などで再実行しないよう、最初の1回だけ)
+  const requestGpsRef = useRef(requestGps);
+  requestGpsRef.current = requestGps;
+  useEffect(() => {
+    requestGpsRef.current();
+  }, []);
+
+  /**
+   * 現在地ボタン: Google マップと同じく、今の画面はそのままで地図を現在地に戻す。
+   * 現在地をまだ使っていない場合だけ、最初と同じ流れ(許可を求める)にする。
+   */
+  const locateMe = () => {
+    if (!origin?.isDeviceLocation) {
+      requestGps();
+      return;
+    }
+    focusOn(origin.lat, origin.lng, snap);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude: lat, longitude: lng } = pos.coords;
+        setOrigin({ lat, lng, label: '現在地', isDeviceLocation: true });
+        focusOn(lat, lng, snap);
+      },
+      () => {},
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 }
+    );
   };
 
-  const handlePickLocationOnMap = (lat: number, lng: number) => {
-    setCurrentLocation({
-      name: '地図指定地点',
-      lat,
-      lng,
-    });
-    setIsPickingLocation(false);
-    setRouteTargetShelterId(null);
+  const selectShelter = (commonId: string) => {
+    const r = shelterResults.find((x) => x.shelter.commonId === commonId);
+    if (!r) return;
+    setMode({ kind: 'detail', shelterId: commonId });
+    const next: SheetSnap = snap === 'min' ? 'half' : snap;
+    setSnap(next);
+    focusOn(r.shelter.lat, r.shelter.lng, next);
   };
 
-  const handleSelectPresetLocation = (preset: PresetLocation) => {
-    setCurrentLocation({
-      id: preset.id,
-      name: preset.name,
-      lat: preset.lat,
-      lng: preset.lng,
-    });
-    setRouteTargetShelterId(null);
+  const startPicking = () => {
+    setMode({ kind: 'picking' });
+    setSnap('min');
   };
 
-  const handleInspectShelterOnMap = (commonId: string) => {
-    setSelectedShelterId(commonId);
-    setRouteTargetShelterId(commonId);
-    setActiveView('map');
-    setFocusTrigger((n) => n + 1);
+  const confirmPicking = () => {
+    const c = mapRef.current?.getCenter();
+    if (c) applyOrigin({ ...c, label: '地図で選んだ場所' });
   };
+
+  const disaster = disasterOf(conditionKey);
+  const selectedId = mode.kind === 'detail' ? mode.shelterId : null;
+  const selectedResult = selectedId
+    ? shelterResults.find((r) => r.shelter.commonId === selectedId) ?? null
+    : null;
+
+  let header: ReactNode = null;
+  let body: ReactNode = null;
+  if (mode.kind === 'locating') {
+    body = <p className="py-2 text-base font-semibold">現在地を確認しています…</p>;
+  } else if (mode.kind === 'choose') {
+    body = (
+      <LocationChooser
+        reason={mode.reason}
+        presets={PLACE_PRESETS}
+        onPickOnMap={startPicking}
+        onPreset={(p) => applyOrigin({ lat: p.lat, lng: p.lng, label: p.name })}
+        onRetryGps={requestGps}
+      />
+    );
+  } else if (mode.kind === 'picking') {
+    body = (
+      <PickingPanel
+        onConfirm={confirmPicking}
+        onCancel={() => setMode(origin ? { kind: 'results' } : { kind: 'choose', reason: 'change' })}
+      />
+    );
+  } else if (mode.kind === 'detail' && selectedResult) {
+    body = (
+      <DetailPanel
+        result={selectedResult}
+        origin={origin}
+        params={params}
+        onBack={() => setMode(origin ? { kind: 'results' } : { kind: 'choose', reason: 'change' })}
+      />
+    );
+  } else if (origin) {
+    header = (
+      <div>
+        <h2 className="text-lg font-bold">近くの空いている避難所</h2>
+        <p className="text-sm text-slate-600">
+          {origin.label}から・
+          <button
+            type="button"
+            onClick={() => {
+              setMode({ kind: 'choose', reason: 'change' });
+              setSnap('half');
+            }}
+            className="text-blue-700 font-semibold underline underline-offset-2"
+          >
+            場所を変える
+          </button>
+        </p>
+      </div>
+    );
+    body = (
+      <ResultsPanel
+        origin={origin}
+        recommended={recommended}
+        nearestAlternative={nearestAlternative}
+        onSelect={selectShelter}
+      />
+    );
+  }
+
+  const locateButton = (
+    <button
+      type="button"
+      onClick={locateMe}
+      aria-label="現在地に戻る"
+      className="w-12 h-12 rounded-full bg-white shadow-md flex items-center justify-center text-blue-700"
+    >
+      <LocateFixed className="w-6 h-6" />
+    </button>
+  );
 
   return (
-    <div className="h-screen flex flex-col bg-slate-50 text-slate-900 overflow-hidden">
-      <TopNav
-        activeView={activeView}
-        onChangeView={(view) => {
-          setActiveView(view);
-          if (view !== 'map') {
-            setIsPickingLocation(false);
-          }
-        }}
-        isPickingLocation={isPickingLocation}
-        onStartPickLocation={handleStartPickLocation}
+    <div className="fixed inset-0 overflow-hidden bg-slate-100">
+      <ShelterMap
+        ref={mapRef}
+        shelterResults={shelterResults}
+        selectedShelterId={selectedId}
+        recommendedIds={recommendedIds}
+        onSelectShelter={selectShelter}
+        currentLocation={origin}
       />
 
-      {activeView === 'map' && (
-        <main className="flex-1 min-h-0 flex flex-col lg:flex-row">
-          {/* Left Control & Inspector Sidebar */}
-          <aside className="w-full lg:w-[400px] xl:w-[420px] bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col max-h-[50vh] lg:max-h-none overflow-y-auto shrink-0">
-            {/* Condition Selector (追加4 4 modes) */}
-            <div className="p-4 border-b border-slate-200 space-y-3">
-              <div>
-                <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1.5">
-                  <span className="font-semibold">比較条件（RESAS 13時台）</span>
-                  <span className="font-mono-tabular">
-                    仮定避難率 {(params.hypotheticalEvacuationRate * 100).toFixed(0)}%
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg">
-                  {SCENARIO_CONDITIONS.map((cond) => {
-                    const active = conditionKey === cond.key;
-                    return (
-                      <button
-                        key={cond.key}
-                        type="button"
-                        onClick={() => setConditionKey(cond.key)}
-                        className={`py-1.5 px-2 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                          active
-                            ? 'bg-white text-slate-900 shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        {cond.shortLabel}
-                      </button>
-                    );
-                  })}
-                </div>
-                <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
-                  {activeCondMeta?.description}
-                </p>
-              </div>
-
-              {/* Historical Opening Event Selector */}
-              <div className="space-y-1">
-                <label
-                  htmlFor="event-select"
-                  className="block text-[11px] font-semibold text-slate-500"
-                >
-                  重ね合わせる過去事例（開設実績「開」マーク）
-                </label>
-                <select
-                  id="event-select"
-                  value={selectedEventId}
-                  onChange={(e) => setSelectedEventId(e.target.value)}
-                  className="w-full text-xs bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 text-slate-800 focus:outline-none focus:border-slate-400"
-                >
-                  {T11_DATA.eventsMeta.map((ev) => (
-                    <option key={ev.id} value={ev.id}>
-                      {ev.name}（{ev.range}）
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Summary KPI Strip (splittable vs unallocatable) */}
-            <div className="grid grid-cols-4 divide-x divide-slate-200 border-b border-slate-200 bg-slate-50/70">
-              <div className="p-2.5 text-center">
-                <div className="text-[10px] text-slate-500">配分可能滞留</div>
-                <div className="text-xs font-bold text-slate-900 font-mono-tabular mt-0.5">
-                  {summary.allocatableStayPop.toLocaleString()}
-                </div>
-              </div>
-              <div className="p-2.5 text-center">
-                <div className="text-[10px] text-amber-800 font-medium">未配分合計</div>
-                <div className="text-xs font-bold text-amber-800 font-mono-tabular mt-0.5">
-                  {summary.unallocatableStayPop.toLocaleString()}
-                </div>
-              </div>
-              <div className="p-2.5 text-center">
-                <div className="text-[10px] text-emerald-700 font-medium">候補 / 余力</div>
-                <div className="text-xs font-bold text-emerald-700 font-mono-tabular mt-0.5">
-                  {summary.candidateCount}/{summary.availableCount}
-                </div>
-              </div>
-              <div className="p-2.5 text-center">
-                <div className="text-[10px] text-red-700 font-medium">試算超過</div>
-                <div className="text-xs font-bold text-red-700 font-mono-tabular mt-0.5">
-                  {summary.fullCount}
-                  <span className="text-[10px] font-normal ml-0.5">件</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Origin & Quick Recommendation Preview */}
-            <div className="p-3.5 border-b border-slate-200 space-y-2 bg-slate-50/40">
-              <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-semibold text-slate-800 flex items-center gap-1.5 min-w-0">
-                  <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                  <span className="truncate">起点: {currentLocation.name}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveView('recommend')}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-800 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <span>推薦 ({recommended.length})</span>
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              <select
-                aria-label="出発地点プリセット"
-                value={currentLocation.id ?? 'custom'}
-                onChange={(e) => {
-                  const found = PRESET_LOCATIONS.find(
-                    (p) => p.id === e.target.value
-                  );
-                  if (found) handleSelectPresetLocation(found);
-                }}
-                className="w-full text-xs bg-white border border-slate-200 rounded-md px-2.5 py-1.5 text-slate-800 focus:outline-none focus:border-slate-400"
-              >
-                {!currentLocation.id && (
-                  <option value="custom">地図指定地点（カスタム）</option>
-                )}
-                {PRESET_LOCATIONS.map((preset) => (
-                  <option key={preset.id} value={preset.id}>
-                    {preset.name}
-                  </option>
-                ))}
-              </select>
-
-              {recommended.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {recommended.map((rec) => (
-                    <button
-                      key={rec.shelterResult.shelter.commonId}
-                      type="button"
-                      onClick={() =>
-                        handleInspectShelterOnMap(
-                          rec.shelterResult.shelter.commonId
-                        )
-                      }
-                      className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-white border border-slate-200 hover:border-blue-400 rounded-md text-slate-800 transition-colors cursor-pointer"
-                    >
-                      <Navigation className="w-3 h-3 text-blue-600 shrink-0" />
-                      <span className="truncate max-w-[120px]">
-                        {rec.shelterResult.shelter.name}
-                      </span>
-                      <span className="font-mono-tabular text-emerald-700 font-semibold">
-                        {rec.gmapTestMatch
-                          ? `${rec.gmapTestMatch.displayMinutes}分`
-                          : `${rec.walkingMinutes}分`}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Selected Shelter Detail OR List */}
-            {selectedShelterResult ? (
-              <ShelterDetailPanel
-                result={selectedShelterResult}
-                currentLocation={currentLocation}
-                onClose={() => {
-                  setSelectedShelterId(null);
-                  setRouteTargetShelterId(null);
-                }}
-              />
-            ) : (
-              <div className="flex-1 flex flex-col">
-                <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-[11px] font-semibold text-slate-600">
-                  <span>指定避難所一覧（20施設）</span>
-                  <span>候補 {summary.candidateCount}件</span>
-                </div>
-                <ul className="divide-y divide-slate-100">
-                  {sortedShelters.map((res) => {
-                    const meta = getOccupancyMeta(res.occupancyLevel);
-                    const openBadge = getOpeningStatusBadge(
-                      res.selectedEventRecord?.status
-                    );
-                    return (
-                      <li key={res.shelter.commonId}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedShelterId(res.shelter.commonId);
-                            setFocusTrigger((n) => n + 1);
-                          }}
-                          className="w-full px-4 py-3 text-left hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 cursor-pointer"
-                        >
-                          <div className="min-w-0">
-                            <div className="text-xs font-semibold text-slate-900 truncate">
-                              {res.shelter.displayNo}. {res.shelter.name}
-                            </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-1.5">
-                              <span>洪水 {res.shelter.cityFloodSymbol}</span>
-                              <span aria-hidden="true">·</span>
-                              <span className={openBadge.className}>
-                                {openBadge.shortLabel}
-                                {res.selectedEventRecord?.evacuees !== null &&
-                                res.selectedEventRecord?.evacuees !== undefined
-                                  ? `(${res.selectedEventRecord.evacuees}人)`
-                                  : ''}
-                              </span>
-                            </div>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <div
-                              className={`text-xs font-bold font-mono-tabular ${meta.textClass}`}
-                            >
-                              {res.occupancyRate !== null
-                                ? `${res.occupancyRate.toFixed(0)}%`
-                                : '候補外'}
-                            </div>
-                            <div className="text-[10px] text-slate-400">
-                              定員 {res.shelter.capacity.toLocaleString()}
-                            </div>
-                          </div>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-          </aside>
-
-          {/* Main Interactive Map */}
-          <section className="flex-1 relative min-h-[420px] lg:min-h-0">
-            {/* Layer Toggles */}
-            <div className="absolute top-3 right-3 z-10 bg-white/95 backdrop-blur-sm border border-slate-200 rounded-lg p-1.5 shadow-sm flex flex-wrap items-center gap-1">
-              <span className="text-[11px] text-slate-500 px-1 flex items-center gap-1">
-                <Layers className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">レイヤー</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowWalkRadius((v) => !v)}
-                className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                  showWalkRadius
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                徒歩5分圏
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowFloodSpots((v) => !v)}
-                className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                  showFloodSpots
-                    ? 'bg-amber-700 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                冠水注意(8)
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowGmapTests((v) => !v)}
-                className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                  showGmapTests
-                    ? 'bg-sky-700 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                5分検証(9)
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowCensusMeshes((v) => !v)}
-                className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                  showCensusMeshes
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                国勢250m
-              </button>
-            </div>
-
-            <ShelterMap
-              shelterResults={shelterResults}
-              selectedShelterId={selectedShelterId}
-              onSelectShelter={(commonId) => {
-                setSelectedShelterId(commonId);
-                setRouteTargetShelterId(null);
-              }}
-              currentLocation={currentLocation}
-              isPickingLocation={isPickingLocation}
-              onPickLocation={handlePickLocationOnMap}
-              showWalkRadius={showWalkRadius}
-              showCensusMeshes={showCensusMeshes}
-              showFloodSpots={showFloodSpots}
-              showGmapTests={showGmapTests}
-              routeTargetShelterId={routeTargetShelterId}
-              walkRadiusMeters={walkRadiusMeters}
-              focusTrigger={focusTrigger}
-            />
-          </section>
-        </main>
+      {/* 場所を決めるときの、画面中央に固定したピン */}
+      {mode.kind === 'picking' && (
+        <div className="pointer-events-none absolute inset-0 z-[450] flex items-center justify-center">
+          <svg width="36" height="48" viewBox="0 0 36 48" className="-translate-y-6" aria-hidden="true">
+            <path d="M18 0C8 0 0 8 0 18c0 13 18 30 18 30s18-17 18-30C36 8 28 0 18 0z" fill="#dc2626" />
+            <circle cx="18" cy="18" r="7" fill="#fff" />
+          </svg>
+        </div>
       )}
 
-      {activeView === 'routes' && <RouteComparisonView />}
+      {/* 上部: メニューと災害の種類 */}
+      <header className="absolute inset-x-0 top-0 z-[600] p-3 space-y-2 pointer-events-none">
+        <div className="flex items-center gap-2 pointer-events-auto">
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label="メニューを開く"
+            className="w-12 h-12 shrink-0 rounded-full bg-white shadow-md flex items-center justify-center"
+          >
+            <Menu className="w-6 h-6" />
+          </button>
+          <div
+            role="radiogroup"
+            aria-label="災害の種類"
+            className="flex-1 grid grid-cols-2 gap-1 p-1 rounded-full bg-white shadow-md lg:max-w-sm"
+          >
+            {(
+              [
+                ['earthquake', '地震'],
+                ['flood', '大雨・洪水'],
+              ] as const
+            ).map(([type, label]) => (
+              <button
+                key={type}
+                type="button"
+                role="radio"
+                aria-checked={disaster === type}
+                onClick={() => setConditionKey(DISASTER_CONDITION[type])}
+                className={`min-h-10 rounded-full text-base font-bold ${
+                  disaster === type ? 'bg-slate-900 text-white' : 'text-slate-700'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="pointer-events-auto inline-block rounded-lg bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow">
+          推計値です。実際の避難は八王子市の情報を確認してください。
+        </p>
+      </header>
 
-      {activeView === 'recommend' && (
-        <RecommendationView
-          conditionKey={conditionKey}
-          selectedEventId={selectedEventId}
-          currentLocation={currentLocation}
-          onSelectPresetLocation={handleSelectPresetLocation}
-          onStartPickOnMap={handleStartPickLocation}
-          recommended={recommended}
-          nearestAlternative={nearestAlternative}
-          onInspectOnMap={handleInspectShelterOnMap}
-        />
-      )}
+      {/* PC: 現在地ボタンは右下(ズームボタンの上) */}
+      <div className="hidden lg:block absolute right-3 bottom-28 z-[500]">{locateButton}</div>
 
-      {activeView === 'audit' && (
-        <AuditView
-          conditionKey={conditionKey}
-          onChangeCondition={setConditionKey}
-          selectedEventId={selectedEventId}
-          onChangeEventId={setSelectedEventId}
-          shelterResults={shelterResults}
-          summary={summary}
-          params={params}
-          onChangeParams={setParams}
-          onSelectShelterOnMap={handleInspectShelterOnMap}
-        />
-      )}
+      <BottomSheet snap={snap} onSnapChange={setSnap} floating={locateButton} header={header}>
+        {body}
+      </BottomSheet>
 
-      {activeView === 'facilities' && (
-        <FacilitiesStockpileView
-          onSelectShelterOnMap={handleInspectShelterOnMap}
-        />
-      )}
+      <MenuDrawer
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        conditionKey={conditionKey}
+        onChangeCondition={setConditionKey}
+        shelterResults={shelterResults}
+        params={params}
+        onSelectShelter={selectShelter}
+      />
     </div>
   );
 }
