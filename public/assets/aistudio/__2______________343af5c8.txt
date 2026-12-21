@@ -1,0 +1,27 @@
+T-11：徒歩5分の判定資料（2026-12-16調査）
+3施設それぞれ、同じ公道上の終点に対して5分以内と5分超の起点を1件ずつ整理。
+いずれも平常時の地図データを用いた検証候補。実測値、現在の通行状況、災害時の安全な案内ではない。
+
+第一小学校：学校の令和8年度校舎案内図は西・中央・東の玄関と体育館・校庭を記載。
+学校だよりには正門の記載があるが、この経路の西側公道代表点はこれらの玄関そのものではない。
+https://hachioji-school.ed.jp/dai1e/download/document/18257118?tm=20260406131902
+https://hachioji-school.ed.jp/dai1e/download/document/18246687?tm=20260302171853
+
+第四小学校：学校の施設案内で体育館、沿革で正門の記載を確認。かえで通りの歩道代表点は
+災害時受付ではない。
+https://hachioji-school.ed.jp/dai4e/page/history
+https://hachioji-school.ed.jp/dai4e/page/area_guide
+
+子安市民センター：公式案内は八王子駅南口から徒歩10分、館内図に1階入口と2階体育室がある。
+館内図の入口やセンター南西側の公道代表点を、災害時受付の位置とはみなさない。
+https://www.hachiojibunka.or.jp/center/koyasu/
+https://www.hachiojibunka.or.jp/center/assets/koyasu/floor.pdf
+
+算出条件：公開OSMの各範囲内にある歩道・歩行者道・階段・小道・一般道の接続から短い経路を推定。
+車両専用・通行禁止属性・私有・屋内等を除外。100秒から579秒程度という値は分速80mの換算で、
+信号待ち・混雑・坂道や階段での速度変化・敷地内移動・災害時の通行制限は加えていない。
+一般道には道路中心線が含まれる。範囲外の経路がないとは限らない。
+© OpenStreetMap contributors / ODbL https://www.openstreetmap.org/copyright
+
+市の風水害指定一覧で3施設の掲載を確認したが、災害ごとの開設と出入口は別途確認が必要。
+https://www.city.hachioji.tokyo.jp/emergency/bousai/m12873/saigai/p035635.html

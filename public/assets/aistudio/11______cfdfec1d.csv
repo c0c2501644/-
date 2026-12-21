@@ -1,0 +1,19 @@
+﻿ID,出典,時点・表,使用箇所・制限,URL,確認日
+S1,国土地理院・指定避難所データ,東京都八王子市 13201_1／DB更新 2026-08-24,共通ID・名称・住所・緯度経度。市内134施設から抽出,https://hinanmap.gsi.go.jp/index.html,2026-12-12
+S2,八王子市・指定緊急避難場所及び指定避難所一覧,2026-08-01／資料4-7 pp.1〜7、凡例p.9,最大収容人数・面積・洪水内水・土砂。住所で照合,https://www.city.hachioji.tokyo.jp/emergency/bousai/m12873/002/p007768_d/fil/04-07.pdf,2026-12-12
+S3,八王子市・地震時の指定緊急避難場所及び指定避難所,2026-11-26更新,屋外一時避難場所と指定避難所,https://www.city.hachioji.tokyo.jp/emergency/bousai/m12873/saigai/p035634.html,2026-12-12
+S4,八王子市・風水害時の指定緊急避難場所及び指定避難所,2026-11-26更新,屋内一時避難場所のプラン1・2と指定避難所,https://www.city.hachioji.tokyo.jp/emergency/bousai/m12873/saigai/p035635.html,2026-12-12
+S5,八王子市・防災倉庫一覧,2025-03-01／資料5-3,倉庫番号・床面積。旧校名は住所で確認,https://www.city.hachioji.tokyo.jp/emergency/bousai/m12873/002/p007768_d/fil/05-03.pdf,2026-12-12
+S6,総務省統計局・令和2年国勢調査,2020年／人口及び世帯 T001142・M5339・JGD2011,5次メッシュ。人口総数001、世帯総数034。対象セルを抽出,https://www.e-stat.go.jp/gis/statmap-search?page=5&type=1&toukeiCode=00200521&toukeiYear=2020&aggregateUnit=Q&serveyId=Q002005112020&statsId=T001142&datum=2011,2026-12-12
+S7,総務省統計局・地域メッシュ統計の留意事項,結果数値の特例表示／結果の秘匿,無人口の行と非秘匿項目の確認,https://www.stat.go.jp/data/mesh/pdf/ryuijikou.pdf,2026-12-12
+S8,八王子市・町丁別世帯数及び人口,2026-10-31／0810matibetu.xlsx,町丁別シート7〜205行を抽出。市計と照合,https://www.city.hachioji.tokyo.jp/hachiouji/jinko/004/p037433.html,2026-12-12
+S9,Agoop マチレポ・来訪者分析,2026年11月／P-T11_八王子駅周辺,時間帯別・日別の推計来訪者数。初期の全滞在時間区分。要ログイン,https://www.machirepo.agoop.net/dashboard/visitor-analysis,2026-12-12
+S10,Agoop マチレポ・公的統計分析,画面の分析期間2020〜2022年,半径指定（直線距離）。居住人口と世帯数。各指標の個別時点は未確認,https://www.machirepo.agoop.net/dashboard/statistics-analysis,2026-12-12
+S11,Agoop コンプレノ,2026-12-12確認,八王子駅の検索座標と防災レイヤー。隅田川デモは項目確認のみ,https://kompreno3.agoop.net/main#13/35.656037/139.339100,2026-12-12
+S12,Agoop コンプレノ・公式FAQ,2026-06-09更新,混雑ランキングでの人口表示の制約,https://help.kompreno3.agoop.net/372057c25b6d80c0bcfbc0463673788b,2026-12-12
+S13,八王子市・飲料水確保水量及びミネラルウォーター備蓄量,資料5-2／各時点は09参照,給水可能量と備蓄水量、1日3Lの計算条件,https://www.city.hachioji.tokyo.jp/emergency/bousai/m12873/002/p007768_d/fil/05-02.pdf,2026-12-12
+S14,八王子市・災害対策用備蓄状況,資料5-4／2024年5月末,学校防災倉庫の食料・毛布などを抜粋。p.2は続表,https://www.city.hachioji.tokyo.jp/emergency/bousai/m12873/002/p007768_d/fil/05-04.pdf,2026-12-12
+S15,八王子市・一時滞在施設一覧,資料4-8／市2026-10-03、都・民間2025-03-01,住所による駅周辺候補の抜粋。圏内判定は未実施,https://www.city.hachioji.tokyo.jp/emergency/bousai/m12873/002/p007768_d/fil/04-08.pdf,2026-12-12
+S16,八王子市・ハザードマップ,参照先,避難所周辺や経路を別途照合するためのリンク,https://www.city.hachioji.tokyo.jp/emergency/bousai/m12873/001/p005647.html,2026-12-12
+S17,総務省統計局・地域メッシュ統計について,標準地域メッシュ,区画中心と境界の計算方法,https://www.stat.go.jp/data/mesh/m_tuite.html,2026-12-12
+S18,国土交通省・全国の人流データ,未取込／2019〜2021年,旧時点の昼夜比較候補。2026年の時間別人口としては使用しない,https://www.mlit.go.jp/tochi_fudousan_kensetsugyo/tochi_fudousan_kensetsugyo_fr17_000001_00006.html,2026-12-12

@@ -1,0 +1,41 @@
+T-11 八王子駅周辺 追加8：内水を含む経路・開設実績・入口設備
+確認日：2026年12月16日（JST）
+対象：班の試作・テストに利用する資料。実災害時の避難案内には使用しない。
+
+■ 班での使い分け
+・F-04の地図表示では、浸水想定・施設指定・実際の開設状態を別項目にする。浸水想定外の表示を「安全」としない。
+・F-06の推薦テストでは、発表資料に施設名が載らない状態、掲載された開設情報、同じ事例での閉鎖情報を別々に扱う。過去の「資料に掲載なし」を「閉鎖」や現在の状態に置き換えない。
+・徒歩経路の終点はモデル上の到達点。施設の入口候補・トイレ設置の情報から、災害時受付や車いすで到達できる経路を推定しない。
+・施設別の実備蓄、災害時の正式な受付口・実際の通行可否は今回の確認対象として確定していない。
+
+■ 開設情報の表示テスト例
+2024年台風10号・8月30日15:00の市の別表では、市内26施設が開設、収容者は全市97人。対象20施設との照合は7施設・40人。この時点の第四小学校は「開設」「0人」（8:40開設、15:00の人数）。0人と「施設名の掲載なし」は別データとして検証できる。
+同台風の市の第3報は、北口地下自由通路・駐車場の被害を記録している。過去の事例のため今回の全経路への通行可否判定には転用しない。地上の浸水想定、地下施設の被害事例、現地の通行規制は別扱いとする。
+出典（八王子市）：https://www.city.hachioji.tokyo.jp/shisei/001/001/009/001/p034945_d/fil/060830ni.pdf#page=3
+第3報：https://www.city.hachioji.tokyo.jp/shisei/001/001/009/001/p034945_d/fil/060901ka.pdf
+開設実績の照合表（7事例×20施設）：https://drive.google.com/file/d/1hEral9IT0bxG13-oNWdAuBLGPwwLWETn/view?usp=drivesdk
+開設実績の読み方・出典：https://drive.google.com/file/d/1a0-2oXgEVJtSN7N0HKG8D0SAeq-MClOP/view?usp=drivesdk
+
+■ 内水を含む経路比較
+市ハザードマップ詳細図6の想定最大規模の着色を既存の徒歩モデルに重ね、基準9経路と前回作成した迂回5案を比較。着色のある基準経路は9本中8本。前回の国土地理院の河川洪水のみの照合では5本だったが、今回新たに重なった区間をすべて内水だけとみなすことはできない。市図は内水・外水のうち深い方を表示しており、前回とはデータの基準や描画も異なる。
+既存5案のうち全深さ区分の着色合計が減るのはR06のみ（約490m→170m）。R03・R07～R09は全着色との重複が増加。R07～R09は基準位置で0.5m以上の区間だけを比べると減るため、浅い区間と深い区間を分けて表示する。候補5案とも完全回避は未確認。R05はこの市図では着色との重複なしだが、通行可や安全を意味しない。
+市の原典：https://www.city.hachioji.tokyo.jp/emergency/bousai/m12873/001/p005647.html
+
+■ 入口・設備
+主要3施設の公開情報を、公道終点・平常時の入口候補・災害時の受付に区分。既存モデルの終点は変更しない。
+子安市民センターの平時配置図は1階玄関・通常受付、2階体育室。東京都福祉局のデータには同センターの1～3階に車いす使用者対応トイレが掲載。3件のうち、直径150cmの転回と介助用ベッドを両方確認できるのは1階。班対象20施設全体では5施設・12件を住所と施設名で照合。残りは設備不存在でなく公開資料上の未確認。
+市のトイレ一覧：https://www.city.hachioji.tokyo.jp/kurashi/welfare/ab005/ac846/ac4673/p021812.html
+子安市民センター配置図：https://www.hachiojibunka.or.jp/center/assets/koyasu/floor.pdf
+
+■ 班のテストで優先する経路例
+・R06：全着色との重複は約490→171m。ただし経路全長は約322m増え、着色区域も残る。「完全回避」と表示しない。
+・R08：全着色との重複は約337→559m、0.5m以上との重複は約215→140m。どちらの尺度を見て候補を出すのかを区別する。R09でも同じ傾向を確認。
+・R05：地図上の重複なしを表示できるが、災害時の通行、受付、現在の開設は別データとして未確認のまま扱う。
+
+■ 関連データ
+入口候補3施設：https://drive.google.com/file/d/1FcpNVxDraE2qpR3gNP5qkr6_c7Hj8cL4/view?usp=drivesdk
+車いす対応トイレの20施設照合：https://drive.google.com/file/d/12OlVhf1UrK_Z4Ca_eHl0rLYLSBOfFj3t/view?usp=drivesdk
+内外水合成の14本照合（CSV）：https://drive.google.com/file/d/11ZOED4_Xq8mNan7dz3s042reZzo0it13/view?usp=drivesdk
+迂回5案の差分：https://drive.google.com/file/d/1bU0dhtDLMUuqTARFeralRGmrNFC3iwoH/view?usp=drivesdk
+区間線（GeoJSON）：https://drive.google.com/file/d/1hSEEt7OtWw9UPUtCeKN-BXclc6aHeBBL/view?usp=drivesdk
+経路資料のフォルダ：https://drive.google.com/drive/folders/1folgMYdMgWYtZxdK5UqTDO5DwnE7Ce8h

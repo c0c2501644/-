@@ -1,0 +1,5 @@
+﻿地点,OSMノードID,緯度_WGS84,経度_WGS84,公式駅構内図,座標の出典,利用上の注意
+改札口（参考）,2128950521,35.6556359,139.3388804,https://www.jreast.co.jp/estation/stations/1227.html,https://www.openstreetmap.org/node/2128950521,公式測量点・災害時の開放口ではない
+改札外の南北通路合流点,9926291440,35.6556420,139.3388435,https://www.jreast.co.jp/estation/stations/1227.html,https://www.openstreetmap.org/node/9926291440,公式測量点・災害時の開放口ではない
+北側・階段分岐,1060641013,35.6561045,139.3389637,https://www.jreast.co.jp/estation/stations/1227.html,https://www.openstreetmap.org/node/1060641013,北口全体や地上入口の座標ではない
+南側・デッキ分岐,1060680354,35.6548388,139.3386355,https://www.jreast.co.jp/estation/stations/1227.html,https://www.openstreetmap.org/node/1060680354,南口全体や地上入口の座標ではない

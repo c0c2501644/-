@@ -1,6 +1,6 @@
 import { Crosshair } from 'lucide-react';
 
-export type AppView = 'map' | 'recommend' | 'audit' | 'assumptions';
+export type AppView = 'map' | 'routes' | 'recommend' | 'audit' | 'facilities';
 
 interface TopNavProps {
   activeView: AppView;
@@ -11,9 +11,10 @@ interface TopNavProps {
 
 const NAV_ITEMS: Array<{ id: AppView; label: string }> = [
   { id: 'map', label: '地図状況' },
+  { id: 'routes', label: '経路比較' },
   { id: 'recommend', label: '避難所推薦' },
-  { id: 'audit', label: '推計検算' },
-  { id: 'assumptions', label: '前提条件' },
+  { id: 'audit', label: '検算・実績' },
+  { id: 'facilities', label: '設備・備蓄' },
 ];
 
 export function TopNav({
@@ -24,7 +25,6 @@ export function TopNav({
 }: TopNavProps) {
   return (
     <header className="h-14 bg-white border-b border-slate-200 px-4 lg:px-6 flex items-center justify-between gap-8 shrink-0 z-20">
-      {/* Zone 1: Single text element wordmark */}
       <button
         type="button"
         onClick={() => onChangeView('map')}
@@ -33,7 +33,6 @@ export function TopNav({
         八王子避難所推計
       </button>
 
-      {/* Zone 2: Concise single-line text navigation links */}
       <nav
         aria-label="メインナビゲーション"
         className="flex items-center gap-5 lg:gap-7 overflow-x-auto"
@@ -63,7 +62,6 @@ export function TopNav({
         })}
       </nav>
 
-      {/* Zone 3: 1 primary action */}
       <div className="flex items-center shrink-0">
         <button
           type="button"
@@ -75,7 +73,7 @@ export function TopNav({
           }`}
         >
           <Crosshair className="w-3.5 h-3.5 shrink-0" />
-          <span>{isPickingLocation ? '地図をクリックして設定中' : '現在地を地図で指定'}</span>
+          <span>{isPickingLocation ? '地図上で設定中' : '現在地を地図で指定'}</span>
         </button>
       </div>
     </header>

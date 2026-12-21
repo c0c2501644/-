@@ -1,21 +1,17 @@
 import {
-  AreaAssignmentResult,
-  AreaStayData,
-  DisasterType,
+  GmapTestRoute,
   OccupancyLevel,
+  OfficialShelter,
   RecommendedShelter,
-  ShelterMaster,
+  ScenarioConditionKey,
   ShelterSimulationResult,
   SimulationParameters,
   SimulationSummary,
-  TimeSlotId,
 } from '../types/simulation';
+import { T11_DATA } from '../data/hachiojiData';
 
 const EARTH_RADIUS_M = 6371000;
 
-/**
- * Haversine法による2点間の直線距離（m）
- */
 export function calculateHaversineMeters(
   lat1: number,
   lng1: number,
@@ -35,22 +31,29 @@ export function calculateHaversineMeters(
   return Math.round(EARTH_RADIUS_M * c);
 }
 
-/**
- * 充足率から判定区分を決定（80%未満=緑、80%以上100%未満=黄、100%以上=赤）
- */
+export function isShelterCandidateForCondition(
+  shelter: OfficialShelter,
+  conditionKey: ScenarioConditionKey
+): boolean {
+  switch (conditionKey) {
+    case '基準_指定20施設':
+      return true;
+    case '洪水○_指定避難所':
+      return shelter.cityFloodSymbol === '○' && shelter.windFloodDesignated;
+    case '洪水○_一時屋内プラン1':
+      return shelter.cityFloodSymbol === '○' && shelter.windFloodPlan1;
+    case '洪水○_一時屋内プラン2':
+      return shelter.cityFloodSymbol === '○' && shelter.windFloodPlan2;
+  }
+}
+
 export function getOccupancyLevel(
   occupancyRate: number | null,
-  isExcludedByFlood: boolean
+  isCandidate: boolean
 ): OccupancyLevel {
-  if (isExcludedByFlood || occupancyRate === null) {
-    return 'excluded';
-  }
-  if (occupancyRate < 80) {
-    return 'available';
-  }
-  if (occupancyRate < 100) {
-    return 'crowded';
-  }
+  if (!isCandidate || occupancyRate === null) return 'excluded';
+  if (occupancyRate < 80) return 'available';
+  if (occupancyRate < 100) return 'crowded';
   return 'full';
 }
 
@@ -64,33 +67,33 @@ export function getOccupancyMeta(level: OccupancyLevel): {
   switch (level) {
     case 'available':
       return {
-        label: '余力あり（80%未満）',
+        label: '80%未満（試算余力あり）',
         shortLabel: '余力あり',
-        hex: '#16A34A',
+        hex: '#15803d',
         badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
         textClass: 'text-emerald-700',
       };
     case 'crowded':
       return {
-        label: '混雑注意（80%〜99%）',
+        label: '80〜99%（試算混雑注意）',
         shortLabel: '混雑注意',
-        hex: '#D97706',
+        hex: '#b45309',
         badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
         textClass: 'text-amber-700',
       };
     case 'full':
       return {
-        label: '満員・超過（100%以上）',
-        shortLabel: '満員超過',
-        hex: '#DC2626',
+        label: '100%以上（試算定員超過）',
+        shortLabel: '定員超過',
+        hex: '#b91c1c',
         badgeClass: 'bg-red-50 text-red-800 border-red-200',
         textClass: 'text-red-700',
       };
     case 'excluded':
       return {
-        label: '浸水想定区域・対象外',
-        shortLabel: '浸水除外',
-        hex: '#64748B',
+        label: '当該比較条件の候補外',
+        shortLabel: '候補外',
+        hex: '#64748b',
         badgeClass: 'bg-slate-100 text-slate-600 border-slate-300',
         textClass: 'text-slate-500',
       };
@@ -98,187 +101,177 @@ export function getOccupancyMeta(level: OccupancyLevel): {
 }
 
 /**
- * 設計書 第8章「処理フロー」に完全準拠した推計エンジン
- * 1. シナリオ（災害種別・時間帯）を選択
- * 2. 時間帯の滞留人口をエリアごとに取得
- * 3. 滞留人口 × 災害別避難率 = エリア避難者数
- * 4. エリア中心から最寄りの開設可能避難所へ割り当て（洪水時は浸水想定区域を除外）
- * 5. 避難所ごとの推定避難者数・充足率・備蓄持ち日数を計算
+ * 実績判定文字列をUI区分に正規化
+ * 「対象資料に記載なし」を「未開設・閉鎖・0人」と同一視しない
  */
-export function runEvacuationSimulation(
-  disaster: DisasterType,
-  timeSlot: TimeSlotId,
-  shelters: ShelterMaster[],
-  areas: AreaStayData[],
-  params: SimulationParameters
-): {
-  shelterResults: ShelterSimulationResult[];
-  areaAssignments: AreaAssignmentResult[];
-  summary: SimulationSummary;
+export function getOpeningStatusBadge(status: string | undefined): {
+  kind: 'opened' | 'supplemented' | 'unlisted' | 'unknown';
+  shortLabel: string;
+  className: string;
 } {
-  const evacuationRate = params.evacuationRates[disaster];
-
-  // 洪水時は浸水想定区域内の避難所を候補から外す
-  const eligibleShelters = shelters.filter(
-    (s) => !(disaster === 'flood' && s.inFloodZone)
-  );
-
-  // Step 2-4: エリアごとの避難者数推計と最寄り避難所割り当て
-  const areaAssignments: AreaAssignmentResult[] = areas.map((area) => {
-    const stayPopulation = area.weekdayPopulation[timeSlot];
-    const estimatedEvacuees = Math.round(stayPopulation * evacuationRate);
-
-    let nearestShelter: ShelterMaster | null = null;
-    let minDistance = Infinity;
-
-    for (const shelter of eligibleShelters) {
-      const dist = calculateHaversineMeters(
-        area.lat,
-        area.lng,
-        shelter.lat,
-        shelter.lng
-      );
-      if (dist < minDistance) {
-        minDistance = dist;
-        nearestShelter = shelter;
-      }
-    }
-
+  if (!status) {
     return {
-      areaId: area.id,
-      areaName: area.name,
-      district: area.district,
-      areaLat: area.lat,
-      areaLng: area.lng,
-      stayPopulation,
-      evacuationRate,
-      estimatedEvacuees,
-      assignedShelterId: nearestShelter ? nearestShelter.id : null,
-      assignedShelterName: nearestShelter ? nearestShelter.name : null,
-      distanceMeters: nearestShelter ? minDistance : null,
+      kind: 'unknown',
+      shortLabel: '記録未確認',
+      className: 'text-slate-500',
     };
-  });
-
-  // Step 5: 避難所ごとの集計・充足率・持ち日数算出
-  const shelterResults: ShelterSimulationResult[] = shelters.map((shelter) => {
-    const isExcludedByFlood = disaster === 'flood' && shelter.inFloodZone;
-    const assignedAreas = areaAssignments.filter(
-      (a) => a.assignedShelterId === shelter.id
-    );
-
-    if (isExcludedByFlood) {
-      return {
-        shelter,
-        isExcludedByFlood: true,
-        estimatedEvacuees: 0,
-        occupancyRate: null,
-        occupancyLevel: 'excluded',
-        remainingCapacity: null,
-        stockpileDays: null,
-        stockpileStatusText: '対象外',
-        assignedAreas: [],
-      };
-    }
-
-    const estimatedEvacuees = assignedAreas.reduce(
-      (sum, a) => sum + a.estimatedEvacuees,
-      0
-    );
-
-    const occupancyRate =
-      shelter.capacity > 0
-        ? Math.round((estimatedEvacuees / shelter.capacity) * 1000) / 10
-        : null;
-
-    const occupancyLevel = getOccupancyLevel(occupancyRate, false);
-    const remainingCapacity = shelter.capacity - estimatedEvacuees;
-
-    // 備蓄の持ち日数計算（水・食料の少ない方をボトルネックとして算出、欠損項目があれば「不明」）
-    let stockpileDays: number | null = null;
-    let stockpileStatusText = '不明';
-
-    const { waterLiters, foodMeals } = shelter.stockpile;
-    if (waterLiters !== null && foodMeals !== null) {
-      if (estimatedEvacuees === 0) {
-        stockpileDays = 99;
-        stockpileStatusText = '余裕（避難者0）';
-      } else {
-        const waterDays =
-          waterLiters /
-          (estimatedEvacuees * params.waterLitersPerPersonPerDay);
-        const foodDays =
-          foodMeals / (estimatedEvacuees * params.foodMealsPerPersonPerDay);
-        const rawDays = Math.min(waterDays, foodDays);
-        stockpileDays = Math.round(rawDays * 10) / 10;
-        stockpileStatusText = `${stockpileDays.toFixed(1)}日`;
-      }
-    }
-
+  }
+  if (status.includes('市資料で開設確認')) {
     return {
-      shelter,
-      isExcludedByFlood: false,
-      estimatedEvacuees,
-      occupancyRate,
-      occupancyLevel,
-      remainingCapacity,
-      stockpileDays,
-      stockpileStatusText,
-      assignedAreas,
+      kind: 'opened',
+      shortLabel: '開設確認',
+      className: 'text-blue-700 font-semibold',
     };
-  });
-
-  // サマリー統計
-  const activeResults = shelterResults.filter((r) => !r.isExcludedByFlood);
-  const availableCount = activeResults.filter(
-    (r) => r.occupancyLevel === 'available'
-  ).length;
-  const crowdedCount = activeResults.filter(
-    (r) => r.occupancyLevel === 'crowded'
-  ).length;
-  const fullCount = activeResults.filter(
-    (r) => r.occupancyLevel === 'full'
-  ).length;
-
-  const validStockpileResults = activeResults.filter(
-    (r) => r.stockpileDays !== null && r.estimatedEvacuees > 0
-  );
-  validStockpileResults.sort(
-    (a, b) => (a.stockpileDays ?? 999) - (b.stockpileDays ?? 999)
-  );
-
-  const summary: SimulationSummary = {
-    totalStayPopulation: areaAssignments.reduce(
-      (sum, a) => sum + a.stayPopulation,
-      0
-    ),
-    totalEstimatedEvacuees: areaAssignments.reduce(
-      (sum, a) => sum + a.estimatedEvacuees,
-      0
-    ),
-    totalEligibleCapacity: activeResults.reduce(
-      (sum, r) => sum + r.shelter.capacity,
-      0
-    ),
-    activeSheltersCount: activeResults.length,
-    excludedSheltersCount: shelterResults.length - activeResults.length,
-    availableCount,
-    crowdedCount,
-    fullCount,
-    shortestStockpileShelter:
-      validStockpileResults.length > 0 ? validStockpileResults[0] : null,
+  }
+  if (status.includes('補足')) {
+    return {
+      kind: 'supplemented',
+      shortLabel: '開設補足',
+      className: 'text-sky-700 font-semibold',
+    };
+  }
+  if (status.includes('記載なし')) {
+    return {
+      kind: 'unlisted',
+      shortLabel: '資料記載なし',
+      className: 'text-slate-500',
+    };
+  }
+  return {
+    kind: 'unknown',
+    shortLabel: status,
+    className: 'text-slate-600',
   };
-
-  return { shelterResults, areaAssignments, summary };
 }
 
 /**
- * F-06 避難所の推薦ロジック
- * 条件:
- * - 浸水想定区域（洪水時）を除外
- * - 充足率 80% 未満
- * - 現在地から徒歩 5 分以内（道路迂回係数込みで 400m 以内）
- * - 距離が近い順に最大 3 件返却
+ * RESAS 2025年11月平日13時台の実配分データ + 比較条件に基づくシミュレーション
+ * 施設別実備蓄数量は未確認のため、個別持ち日数は計算せず「未確認」と明示
  */
+export function runT11Simulation(
+  conditionKey: ScenarioConditionKey,
+  selectedEventId: string,
+  params: SimulationParameters
+): {
+  shelterResults: ShelterSimulationResult[];
+  summary: SimulationSummary;
+} {
+  const condSummary = T11_DATA.resasSummaries.find(
+    (s) => s.conditionKey === conditionKey
+  );
+  const allocMap = new Map<
+    string,
+    { pop: number; meshes: number; unallocGroups: number }
+  >();
+  for (const row of T11_DATA.resasAllocations) {
+    if (row.conditionKey === conditionKey) {
+      allocMap.set(row.commonId, {
+        pop: row.allocatableStayPop,
+        meshes: row.meshCount,
+        unallocGroups: row.unallocatedGroupCount,
+      });
+    }
+  }
+
+  const shelterResults: ShelterSimulationResult[] = T11_DATA.shelters.map(
+    (shelter) => {
+      const isCandidateInMode = isShelterCandidateForCondition(
+        shelter,
+        conditionKey
+      );
+      const alloc = allocMap.get(shelter.commonId);
+      const allocatableStayPop = isCandidateInMode ? (alloc?.pop ?? 0) : 0;
+      const assignedMeshCount = isCandidateInMode ? (alloc?.meshes ?? 0) : 0;
+      const unallocatedGroupCount = isCandidateInMode
+        ? (alloc?.unallocGroups ?? 0)
+        : 0;
+
+      const selectedEventRecord =
+        shelter.history.find((h) => h.eventId === selectedEventId) ?? null;
+
+      if (!isCandidateInMode) {
+        return {
+          shelter,
+          isCandidateInMode: false,
+          allocatableStayPop: 0,
+          assignedMeshCount: 0,
+          unallocatedGroupCount: 0,
+          estimatedEvacuees: 0,
+          occupancyRate: null,
+          occupancyLevel: 'excluded',
+          remainingCapacity: null,
+          stockpileStatusText: '未確認',
+          selectedEventRecord,
+        };
+      }
+
+      const estimatedEvacuees = Math.round(
+        allocatableStayPop * params.hypotheticalEvacuationRate
+      );
+      const occupancyRate =
+        shelter.capacity > 0
+          ? Math.round((estimatedEvacuees / shelter.capacity) * 1000) / 10
+          : null;
+      const occupancyLevel = getOccupancyLevel(occupancyRate, true);
+      const remainingCapacity = shelter.capacity - estimatedEvacuees;
+
+      return {
+        shelter,
+        isCandidateInMode: true,
+        allocatableStayPop,
+        assignedMeshCount,
+        unallocatedGroupCount,
+        estimatedEvacuees,
+        occupancyRate,
+        occupancyLevel,
+        remainingCapacity,
+        stockpileStatusText: '未確認',
+        selectedEventRecord,
+      };
+    }
+  );
+
+  const active = shelterResults.filter((r) => r.isCandidateInMode);
+  const summary: SimulationSummary = {
+    conditionKey,
+    candidateCount: condSummary?.candidateCount ?? active.length,
+    excludedCount: shelterResults.length - active.length,
+    allocatableMeshes: condSummary?.allocatableMeshes ?? 0,
+    allocatableStayPop:
+      condSummary?.allocatablePop ??
+      active.reduce((s, r) => s + r.allocatableStayPop, 0),
+    unallocatableStayPop: condSummary?.unallocatablePop ?? 0,
+    splitMeshes: condSummary?.splitMeshes ?? 0,
+    excludedOtherMeshes: condSummary?.excludedOtherMeshes ?? 0,
+    totalEstimatedEvacuees: active.reduce((s, r) => s + r.estimatedEvacuees, 0),
+    totalCandidateCapacity: active.reduce((s, r) => s + r.shelter.capacity, 0),
+    availableCount: active.filter((r) => r.occupancyLevel === 'available')
+      .length,
+    crowdedCount: active.filter((r) => r.occupancyLevel === 'crowded').length,
+    fullCount: active.filter((r) => r.occupancyLevel === 'full').length,
+  };
+
+  return { shelterResults, summary };
+}
+
+function findMatchingGmapTest(
+  originLat: number,
+  originLng: number,
+  commonId: string
+): GmapTestRoute | null {
+  for (const r of T11_DATA.gmapTestRoutes) {
+    if (r.commonId !== commonId) continue;
+    const dist = calculateHaversineMeters(
+      originLat,
+      originLng,
+      r.originLat,
+      r.originLng
+    );
+    if (dist <= 30) return r;
+  }
+  return null;
+}
+
 export function getRecommendedShelters(
   originLat: number,
   originLng: number,
@@ -291,10 +284,10 @@ export function getRecommendedShelters(
   nearestAlternative: RecommendedShelter | null;
 } {
   const candidates: RecommendedShelter[] = [];
-  const allAvailableByDistance: RecommendedShelter[] = [];
+  const allAvailable: RecommendedShelter[] = [];
 
   for (const result of shelterResults) {
-    if (result.isExcludedByFlood) continue;
+    if (!result.isCandidateInMode) continue;
     if (result.occupancyRate === null || result.occupancyRate >= 80) continue;
 
     const straightDistanceMeters = calculateHaversineMeters(
@@ -310,29 +303,36 @@ export function getRecommendedShelters(
       1,
       Math.ceil(walkingDistanceMeters / params.walkingSpeedMetersPerMin)
     );
+    const gmapTestMatch = findMatchingGmapTest(
+      originLat,
+      originLng,
+      result.shelter.commonId
+    );
 
     const entry: RecommendedShelter = {
       shelterResult: result,
       straightDistanceMeters,
       walkingDistanceMeters,
       walkingMinutes,
+      gmapTestMatch,
     };
 
-    allAvailableByDistance.push(entry);
-
-    if (walkingMinutes <= maxWalkMinutes) {
+    allAvailable.push(entry);
+    const effectiveMin = gmapTestMatch
+      ? gmapTestMatch.displayMinutes
+      : walkingMinutes;
+    if (effectiveMin <= maxWalkMinutes) {
       candidates.push(entry);
     }
   }
 
   candidates.sort((a, b) => a.walkingDistanceMeters - b.walkingDistanceMeters);
-  allAvailableByDistance.sort(
+  allAvailable.sort(
     (a, b) => a.walkingDistanceMeters - b.walkingDistanceMeters
   );
 
   return {
     recommended: candidates.slice(0, limit),
-    nearestAlternative:
-      allAvailableByDistance.length > 0 ? allAvailableByDistance[0] : null,
+    nearestAlternative: allAvailable.length > 0 ? allAvailable[0] : null,
   };
 }

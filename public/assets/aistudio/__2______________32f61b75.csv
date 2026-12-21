@@ -1,0 +1,7 @@
+﻿区分,品目,数値,単位,原典上の対象,試算での注意,原典,URL
+家庭の備え,飲料水,3,L/人/日,家庭で備える飲料水,施設在庫・生活用水・実際の配布数ではない,八王子市 備蓄品と非常持出し品,https://www.city.hachioji.tokyo.jp/emergency/bousai/m12873/001/p005687.html
+大規模地震の調達計画,飲料水,3,L/要給水者,要給水者は断水人口,施設の在庫と別。避難所利用者の人数にそのまま置換しない,大規模地震・津波災害応急対策対処方針 必要量の算出式 飲料水,https://www.bousai.go.jp/jishin/pdf/taisyohousin.pdf
+大規模地震の調達計画,食料,3,食/人/日,避難所避難者および避難所以外避難者,施設が全員分を配布する実績ではない,大規模地震・津波災害応急対策対処方針 必要量の算出式 物資,https://www.bousai.go.jp/jishin/pdf/taisyohousin.pdf#page=59
+大規模地震の調達計画,毛布,2,枚/人,避難所避難者,需要見積もり。調達量は自治体の備蓄を差し引く方式。日当たりではない,大規模地震・津波災害応急対策対処方針 必要量の算出式 物資,https://www.bousai.go.jp/jishin/pdf/taisyohousin.pdf#page=59
+八王子市の風水害時の運用,毛布,1,枚/必要な人,気温などにより必要な避難者,一律配布や日当たり消費ではない,八王子市 風水害時避難所運営マニュアル 2026年7月版 冊子16頁,https://www.city.hachioji.tokyo.jp/kurashi/kyoiku/003/012/p005667_d/fil/fuusuigaihinanjo.pdf#page=19
+八王子市の風水害時の運用,飲料と食料,,,持参せず自力で調達できない避難者,必要最低限の提供。固定の日量は示されない,八王子市 風水害時避難所運営マニュアル 2026年7月版 冊子16頁,https://www.city.hachioji.tokyo.jp/kurashi/kyoiku/003/012/p005667_d/fil/fuusuigaihinanjo.pdf#page=19

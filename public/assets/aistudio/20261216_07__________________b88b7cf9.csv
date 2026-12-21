@@ -1,0 +1,12 @@
+﻿表示番号,共通ID,名称,太陽光_kW,蓄電池_kWh,蓄電池記載,資料番号,資料基準または導入年度,出典URL,備考
+1,E1320100029111,第一小学校,48.96,16.4,容量記載あり,9,2026-11-17掲載更新,https://www.city.hachioji.tokyo.jp/kurashi/life/004/a546973/a871645/p033566.html,稼働・停電時の給電先は未確認
+3,E1320100143111,第四小学校,37.44,16.4,容量記載あり,10,2026-11-17掲載更新,https://www.city.hachioji.tokyo.jp/kurashi/life/004/a546973/a871645/p033566.html,稼働・停電時の給電先は未確認
+7,E1320100042111,子安市民センター,23.04,16.4,容量記載あり,1,2026-11-17掲載更新,https://www.city.hachioji.tokyo.jp/kurashi/life/004/a546973/a871645/p033566.html,稼働・停電時の給電先は未確認
+14,E1320100140111,由井市民センター,54.72,16.4,容量記載あり,4,2026-11-17掲載更新,https://www.city.hachioji.tokyo.jp/kurashi/life/004/a546973/a871645/p033566.html,稼働・停電時の給電先は未確認
+18,E1320100090111,大和田小学校,66.66,16.4,容量記載あり,23,2026-11-17掲載更新,https://www.city.hachioji.tokyo.jp/kurashi/life/004/a546973/a871645/p033566.html,稼働・停電時の給電先は未確認
+19,E1320100081111,由井第一小学校,112.32,16.4,容量記載あり,15,2026-11-17掲載更新,https://www.city.hachioji.tokyo.jp/kurashi/life/004/a546973/a871645/p033566.html,稼働・停電時の給電先は未確認
+5,E1320100041111,いずみの森義務教育学校,20.16,30,容量記載あり,46,2020年度,https://www.city.hachioji.tokyo.jp/contents/shigikai_1/gikainokatudou/iinnkai/tosikannkyou/p032572_d/fil/zerokabon2.pdf#page=2,導入時の情報。現況未確認
+8,E1320100065111,第六中学校,10.485,16.2,容量記載あり,25,2015年度,https://www.city.hachioji.tokyo.jp/contents/shigikai_1/gikainokatudou/iinnkai/tosikannkyou/p032572_d/fil/zerokabon2.pdf#page=2,導入時の情報。現況未確認
+15,E1320100085111,台町市民センター,10,,当該設備で蓄電池なし,42,2019年度,https://www.city.hachioji.tokyo.jp/contents/shigikai_1/gikainokatudou/iinnkai/tosikannkyou/p032572_d/fil/zerokabon2.pdf#page=2,導入時の情報。現況未確認
+13,E1320100084111,富士森体育館,0.092,,当該設備で蓄電池なし,38,2016年度,https://www.city.hachioji.tokyo.jp/contents/shigikai_1/gikainokatudou/iinnkai/tosikannkyou/p032572_d/fil/zerokabon2.pdf#page=2,同名2行。別設備か未確認のため合算しない
+13,E1320100084111,富士森体育館,0.092,,当該設備で蓄電池なし,39,2016年度,https://www.city.hachioji.tokyo.jp/contents/shigikai_1/gikainokatudou/iinnkai/tosikannkyou/p032572_d/fil/zerokabon2.pdf#page=2,同名2行。別設備か未確認のため合算しない

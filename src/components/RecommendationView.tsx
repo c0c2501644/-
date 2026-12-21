@@ -1,26 +1,30 @@
 import { ArrowRight, Crosshair, ExternalLink, MapPin, Navigation } from 'lucide-react';
 import {
-  DisasterType,
   PresetLocation,
   RecommendedShelter,
-  TimeSlotId,
+  ScenarioConditionKey,
 } from '../types/simulation';
-import { DISASTER_INFO, PRESET_LOCATIONS, TIME_SLOTS } from '../data/hachiojiData';
+import {
+  PRESET_LOCATIONS,
+  SCENARIO_CONDITIONS,
+  T11_DATA,
+} from '../data/hachiojiData';
+import { getOpeningStatusBadge } from '../utils/simulationEngine';
 
 interface RecommendationViewProps {
-  disaster: DisasterType;
-  timeSlot: TimeSlotId;
+  conditionKey: ScenarioConditionKey;
+  selectedEventId: string;
   currentLocation: { id?: string; name: string; lat: number; lng: number };
   onSelectPresetLocation: (preset: PresetLocation) => void;
   onStartPickOnMap: () => void;
   recommended: RecommendedShelter[];
   nearestAlternative: RecommendedShelter | null;
-  onInspectOnMap: (shelterId: string) => void;
+  onInspectOnMap: (commonId: string) => void;
 }
 
 export function RecommendationView({
-  disaster,
-  timeSlot,
+  conditionKey,
+  selectedEventId,
   currentLocation,
   onSelectPresetLocation,
   onStartPickOnMap,
@@ -28,27 +32,24 @@ export function RecommendationView({
   nearestAlternative,
   onInspectOnMap,
 }: RecommendationViewProps) {
-  const activeTimeSlot = TIME_SLOTS.find((t) => t.id === timeSlot);
-  const disasterMeta = DISASTER_INFO[disaster];
+  const condMeta = SCENARIO_CONDITIONS.find((c) => c.key === conditionKey);
+  const eventMeta = T11_DATA.eventsMeta.find((e) => e.id === selectedEventId);
 
   return (
     <div className="flex-1 overflow-y-auto bg-slate-50">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-8">
-        {/* Header section */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-200 pb-6">
           <div>
-            <div className="text-xs text-slate-500 flex items-center gap-2">
-              <span>{disasterMeta.shortLabel}シナリオ</span>
+            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+              <span>比較条件：{condMeta?.shortLabel}</span>
               <span aria-hidden="true">·</span>
-              <span>{activeTimeSlot?.label}</span>
-              <span aria-hidden="true">·</span>
-              <span>{activeTimeSlot?.range}</span>
+              <span>照合事例：{eventMeta?.name}</span>
             </div>
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-1 text-balance">
-              余力のある避難所の推薦（最大3件）
+              余力候補の推薦テスト（最大3件）
             </h1>
             <p className="text-sm text-slate-600 mt-1.5 max-w-2xl leading-relaxed">
-              充足率80%未満かつ現在地から徒歩5分以内（推計徒歩距離400m以内）の条件を満たす開設可能避難所を、近い順に最大3件提示します。
+              当該比較条件の候補施設から、試算充足率80%未満かつ徒歩5分以内（追加3のGoogleマップ一致時は表示分、それ以外は迂回係数1.25倍換算）を近い順に提示します。過去の「資料記載なし」は閉鎖や現在の状態とみなしません。
             </p>
           </div>
           <button
@@ -61,22 +62,22 @@ export function RecommendationView({
           </button>
         </div>
 
-        {/* Current Location Selector */}
+        {/* Origin Presets */}
         <section aria-labelledby="origin-heading" className="space-y-3">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="origin-heading" className="text-sm font-semibold text-slate-900">
-              現在の出発地点
+              出発地点（駅代表点・追加3 徒歩5分境界テスト起点）
             </h2>
             <div className="text-xs text-slate-600 flex items-center gap-1.5 font-mono-tabular">
               <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0" />
               <span>{currentLocation.name}</span>
               <span className="text-slate-400">
-                ({currentLocation.lat.toFixed(4)}, {currentLocation.lng.toFixed(4)})
+                ({currentLocation.lat.toFixed(5)}, {currentLocation.lng.toFixed(5)})
               </span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {PRESET_LOCATIONS.map((preset) => {
               const isSelected = currentLocation.id === preset.id;
               return (
@@ -84,24 +85,25 @@ export function RecommendationView({
                   key={preset.id}
                   type="button"
                   onClick={() => onSelectPresetLocation(preset)}
-                  className={`text-left p-3.5 rounded-lg border transition-colors cursor-pointer ${
+                  className={`text-left p-3 rounded-lg border transition-colors cursor-pointer ${
                     isSelected
                       ? 'bg-white border-blue-600 ring-1 ring-blue-600'
                       : 'bg-white border-slate-200 hover:border-slate-300'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-slate-900 truncate">
-                      {preset.name}
+                  <div className="text-[11px] text-slate-500 flex items-center justify-between gap-1">
+                    <span>
+                      {preset.category === 'station' ? '駅代表点' : '5分検証起点'}
                     </span>
                     {isSelected && (
-                      <span className="text-[11px] font-semibold text-blue-700 shrink-0">
-                        選択中
-                      </span>
+                      <span className="font-semibold text-blue-700">選択中</span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">
-                    {preset.description}
+                  <div className="text-xs font-bold text-slate-900 mt-1 line-clamp-1">
+                    {preset.name}
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-1 line-clamp-2 leading-relaxed">
+                    {preset.testMeta ?? preset.description}
                   </p>
                 </button>
               );
@@ -109,11 +111,11 @@ export function RecommendationView({
           </div>
         </section>
 
-        {/* Recommended Shelters List (Max 3) */}
+        {/* Results */}
         <section aria-labelledby="rec-results-heading" className="space-y-4">
           <div className="flex items-center justify-between">
             <h2 id="rec-results-heading" className="text-sm font-semibold text-slate-900">
-              推薦候補（条件：充足率 80%未満 · 徒歩 5分以内{disaster === 'flood' ? ' · 浸水区域外' : ''}）
+              推薦候補（試算80%未満 · 徒歩5分以内 · 実開設や安全は未保証）
             </h2>
             <span className="text-xs text-slate-500 font-mono-tabular">
               該当 {recommended.length} 件 / 最大 3 件
@@ -124,12 +126,10 @@ export function RecommendationView({
             <div className="bg-white border border-slate-200 rounded-lg p-6 space-y-4">
               <div className="space-y-1.5">
                 <h3 className="text-base font-bold text-slate-900">
-                  徒歩5分以内に充足率80%未満の避難所が見つかりませんでした
+                  徒歩5分以内に条件を満たす候補施設がありません
                 </h3>
                 <p className="text-sm text-slate-600 leading-relaxed">
-                  {disaster === 'flood'
-                    ? '現在地周辺の近い避難所が洪水浸水想定区域に該当して除外されているか、混雑率が80%以上となっています。'
-                    : '現在地周辺の近い避難所はすでに混雑（80%以上）しています。無駄足を防ぐため、少し離れた余力ある避難所をご確認ください。'}
+                  現在の起点から徒歩5分圏内に「当該比較条件の候補」かつ「試算充足率80%未満」の施設がありません。境界テスト起点（例：かえで通り 4分・5分・6分）を切り替えて挙動を確認できます。
                 </p>
               </div>
 
@@ -137,31 +137,35 @@ export function RecommendationView({
                 <div className="border-t border-slate-200 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
                     <div className="text-xs font-semibold text-slate-500">
-                      最寄りの余力あり（80%未満）代替候補
+                      最寄りの候補（5分超・試算80%未満）
                     </div>
                     <div className="text-sm font-bold text-slate-900 mt-0.5">
                       {nearestAlternative.shelterResult.shelter.name}
                     </div>
                     <div className="text-xs text-slate-600 font-mono-tabular mt-1 flex flex-wrap items-center gap-2">
-                      <span>徒歩約 {nearestAlternative.walkingMinutes}分（{nearestAlternative.walkingDistanceMeters}m）</span>
+                      <span>
+                        {nearestAlternative.gmapTestMatch
+                          ? `Google表示 ${nearestAlternative.gmapTestMatch.displayMinutes}分（${nearestAlternative.gmapTestMatch.displayMeters}m）`
+                          : `推計約 ${nearestAlternative.walkingMinutes}分（${nearestAlternative.walkingDistanceMeters}m）`}
+                      </span>
                       <span aria-hidden="true">·</span>
                       <span className="text-emerald-700 font-semibold">
-                        充足率 {nearestAlternative.shelterResult.occupancyRate?.toFixed(1)}%
+                        試算比率 {nearestAlternative.shelterResult.occupancyRate?.toFixed(1)}%
                       </span>
                       <span aria-hidden="true">·</span>
                       <span>
-                        備蓄 {nearestAlternative.shelterResult.stockpileStatusText}
+                        施設別備蓄: 未確認
                       </span>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() =>
-                      onInspectOnMap(nearestAlternative.shelterResult.shelter.id)
+                      onInspectOnMap(nearestAlternative.shelterResult.shelter.commonId)
                     }
                     className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <span>地図でルート確認</span>
+                    <span>地図で確認</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
@@ -170,13 +174,16 @@ export function RecommendationView({
           ) : (
             <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-200 overflow-hidden">
               {recommended.map((item, idx) => {
-                const { shelterResult, walkingDistanceMeters, walkingMinutes } = item;
-                const { shelter } = shelterResult;
-                const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${currentLocation.lat},${currentLocation.lng}&destination=${shelter.lat},${shelter.lng}&travelmode=walking`;
+                const { shelterResult, walkingDistanceMeters, walkingMinutes, gmapTestMatch } = item;
+                const { shelter, selectedEventRecord } = shelterResult;
+                const openBadge = getOpeningStatusBadge(selectedEventRecord?.status);
+                const gmapsUrl =
+                  gmapTestMatch?.url ??
+                  `https://www.google.com/maps/dir/?api=1&origin=${currentLocation.lat},${currentLocation.lng}&destination=${shelter.lat},${shelter.lng}&travelmode=walking`;
 
                 return (
                   <div
-                    key={shelter.id}
+                    key={shelter.commonId}
                     className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-5 hover:bg-slate-50/70 transition-colors"
                   >
                     <div className="space-y-1.5 min-w-0">
@@ -185,9 +192,17 @@ export function RecommendationView({
                           第{idx + 1}候補
                         </span>
                         <span aria-hidden="true">·</span>
-                        <span>{shelter.category}</span>
+                        <span>{shelter.commonId}</span>
                         <span aria-hidden="true">·</span>
-                        <span>{shelter.address}</span>
+                        <span>市洪水内水 {shelter.cityFloodSymbol}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className={openBadge.className}>
+                          事例実績: {openBadge.shortLabel}
+                          {selectedEventRecord?.evacuees !== null &&
+                          selectedEventRecord?.evacuees !== undefined
+                            ? `（${selectedEventRecord.evacuees}人）`
+                            : ''}
+                        </span>
                       </div>
                       <h3 className="text-lg font-bold text-slate-900">
                         {shelter.name}
@@ -195,16 +210,20 @@ export function RecommendationView({
                       <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-1 text-xs">
                         <div className="flex items-center gap-1.5 text-slate-900 font-semibold font-mono-tabular">
                           <Navigation className="w-3.5 h-3.5 text-blue-600" />
-                          <span>徒歩約 {walkingMinutes}分（{walkingDistanceMeters}m）</span>
+                          <span>
+                            {gmapTestMatch
+                              ? `Google表示 ${gmapTestMatch.displayMinutes}分（${gmapTestMatch.displayMeters}m）`
+                              : `推計徒歩約 ${walkingMinutes}分（${walkingDistanceMeters}m）`}
+                          </span>
                         </div>
                         <div className="font-mono-tabular text-emerald-700 font-semibold">
-                          充足率 {shelterResult.occupancyRate?.toFixed(1)}%（余力あり）
+                          試算比率 {shelterResult.occupancyRate?.toFixed(1)}%
                         </div>
                         <div className="font-mono-tabular text-slate-600">
-                          残り受入目安 {shelterResult.remainingCapacity?.toLocaleString()}人
+                          公表最大収容 {shelter.capacity.toLocaleString()}人
                         </div>
-                        <div className="font-mono-tabular text-slate-600">
-                          備蓄持ち日数 {shelterResult.stockpileStatusText}
+                        <div className="text-slate-500">
+                          施設別備蓄: 未確認
                         </div>
                       </div>
                     </div>
@@ -212,7 +231,7 @@ export function RecommendationView({
                     <div className="flex items-center gap-2.5 shrink-0">
                       <button
                         type="button"
-                        onClick={() => onInspectOnMap(shelter.id)}
+                        onClick={() => onInspectOnMap(shelter.commonId)}
                         className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <span>地図で確認</span>

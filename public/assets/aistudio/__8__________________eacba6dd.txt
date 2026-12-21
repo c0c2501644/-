@@ -1,0 +1,70 @@
+﻿T-11　主要3施設の入口候補と車いす対応設備｜2026-12-16 照合
+
+■ 徒歩9経路の終点を変更しない理由
+3施設とも、災害時に開く門・正式な受付・公道からの段差のない経路は未確認。
+経路の終点は公道上の代表点であり、表示された所要時間には敷地内移動や受付待ちが入らない。
+F-04では公道終点と施設情報を区別する。F-06では「公道まで5分」と「受付まで5分」を同一視しない。
+市の風水害時マニュアルの図は体育館の配置例。事前受付の場所は雨をしのげる場所の有無でも変わり得る。
+平常時の窓口、投票所の施設ピン、特設電話・AEDの記載から災害時の受付を決めない。
+
+■ 3施設の照合結果
+第一小学校（R01・R02）
+　校舎案内図の南校舎3階に体育館があり、学校日記にも階段と渡り廊下が登場する。
+　西・中央・東玄関は校舎の出入口。西側の公道終点と西玄関が直結するとは判断できない。
+第四小学校（R03・R04・R07～R09）
+　学校沿革に正門、過去の市資料に職員玄関と体育館入口の記載がある。
+　かえで通り側から災害時に入れる門、受付までの段差、スロープの有無は分からない。
+子安市民センター（R05・R06）
+　指定管理者の周辺案内図は施設の位置まで。施設配置図の1階に玄関・通常受付、2階に体育室がある。
+　エレベーターは平常時の設備。停電時の稼働や、車いすで上階に移動できるかは未確認。
+　トイレ3件のうち、1階だけが直径150cmの転回スペースと介助用ベッドの両方に○。
+　2・3階のトイレは出入口幅80cm以上に○、直径150cm転回は×。入口幅は建物玄関の幅ではない。
+
+■ 20施設と階別の表の読み方
+「追加4_20施設_風水害指定と開設プラン現行照合.csv」の共通IDで結合する。
+東京都福祉局CSVの8,934行（見出し除く）から住所が八王子市で始まり削除年月が空の306行を抽出。
+施設名の「八王子市」の接頭辞、住所の丁目・番地・号や数字の表記差をそろえ、名称と住所の両方で照合。
+市の車椅子使用者等優先トイレ一覧（主な市施設）でも同じ5施設の名称を確認した。
+子安3件、大和田3件、台町2件、由井2件の各市民センターと富士森体育館2件で計12件。
+別住所の分館や隣の公衆便所を学校・本館として合算していない。掲載件数は便器数や避難者受入人数ではない。
+残る15施設は未確認。都CSVの一致数が0でも設備がないとは言えない。学校の校内設備の網羅調査ではない。
+階別表の○・×は都の各設備欄の値。×はその条件を満たさないことを表し、施設全体の利用不可を意味しない。
+全12件でトイレの有効幅80cm以上が○、直径150cmの転回が○は5件、介助用ベッドが○は1件。
+既存のマンホールトイレ表とは別の常設設備。開設時に使えるかどうかは点検や給排水の状況次第。
+各表の照合日は調査日。原典の基準日や変更年月を、現地確認日や稼働確認日と混同しない。
+
+■ 出典と照合箇所
+八王子市　風水害時の指定緊急避難場所及び指定避難所（対象施設名・住所）
+https://www.city.hachioji.tokyo.jp/emergency/bousai/m12873/saigai/p035635.html
+市投票所一覧（2026-11-24更新）：第一・第四投票区は学校所在地と地図へのリンク。門の指定なし。
+https://www.city.hachioji.tokyo.jp/shisei/001/008/002/p009895.html
+市避難所運営マニュアル（2026年7月修正）本文p.53・6.20の1、4、43。特設公衆電話の位置表は2022年3月末時点。
+https://www.city.hachioji.tokyo.jp/kurashi/kyoiku/003/012/p005667_d/fil/hinanjo.pdf#page=59
+同 3.5 し尿対策（本文p.10：開設時にトイレの状況を点検）
+https://www.city.hachioji.tokyo.jp/kurashi/kyoiku/003/012/p005667_d/fil/hinanjo.pdf#page=16
+市風水害時避難所運営マニュアル（2026年7月改訂）本文p.13「避難所（体育館）のレイアウト例」
+https://www.city.hachioji.tokyo.jp/kurashi/kyoiku/003/012/p005667_d/fil/fuusuigaihinanjo.pdf#page=16
+八王子市「AED設置箇所一覧」（2020-03-19掲載、CC BY 4.0）位置表記を抜粋。
+https://creativecommons.org/licenses/by/4.0/
+現在の設置場所や利用可否を示すものではない。
+https://www.city.hachioji.tokyo.jp/contents/open/002/p005875.html
+https://www.city.hachioji.tokyo.jp/contents/open/002/p005875_d/fil/132012_aed.csv
+市 車椅子使用者等優先トイレ設置状況（2021-11-30更新）
+https://www.city.hachioji.tokyo.jp/kurashi/welfare/ab005/ac846/ac4673/p021812.html
+東京都福祉局「車椅子使用者対応トイレのバリアフリー情報（令和7年度更新版）」都立及び区市町村立施設等（CC BY）。抽出・列名短縮・共通ID付与・集計はT-11調査用加工。
+https://spec.api.metro.tokyo.lg.jp/spec/t000054d0000000342-025a701c80f56cff33ef29adb7d49352-0
+https://www.opendata.metro.tokyo.lg.jp/fukushi/R07/01/3_koukyoshisetsu_barieer_free_wc.csv
+第一小学校　令和8年度校舎案内図、学校日記（2026-03-23）、学校だより（正門）
+https://hachioji-school.ed.jp/dai1e/download/document/18257118?tm=20260406131902
+https://hachioji-school.ed.jp/dai1e/weblog/134741018?tm=20260323153827
+https://hachioji-school.ed.jp/dai1e/download/document/18246687?tm=20260302171853
+第四小学校　沿革（昭和63年2月22日）、学校施設・校区紹介
+https://hachioji-school.ed.jp/dai4e/page/history
+https://hachioji-school.ed.jp/dai4e/page/area_guide
+子安市民センター　指定管理者の施設情報・配置図・案内図、とうきょうユニバーサルデザインナビ「子安市民センター」
+https://www.hachiojibunka.or.jp/center/koyasu/
+https://www.hachiojibunka.or.jp/center/assets/koyasu/floor.pdf
+https://www.hachiojibunka.or.jp/center/assets/koyasu/map.pdf
+https://www.udnavi.tokyo/udinfo/detail/category76_3.html
+既存の経路ID・公道終点：追加3の徒歩9経路、追加5の河川洪水照合表より。© OpenStreetMap contributors（ODbL）
+https://www.openstreetmap.org/copyright

@@ -1,0 +1,9 @@
+﻿出典,資料,確認箇所・基準日,URL,確認日
+D1,RESAS 滞留人口メッシュ分析／LocationMind xPop © LocationMind Inc.,グラフの時間別推移・注記。2025年11月の平日、250m、全性別・全年代・全推定居住地。区画中心付近で1区画ずつ選択,https://resas.go.jp/town-planning-staying-mesh/?pref=13&city=13201&tab=0&year=2025&month=11&hour=all&day=weekday&mesh=250&lat=35.656037&lng=139.3391&zoom=14&mapTile=pale&opacity=0.6,2026-12-14
+D2,Agoop コンプレノ,混雑ランキング。ログイン後に52のデータ名と条件で参照。リンクは地図,https://kompreno3.agoop.net/main#13/35.656037/139.339100,2026-12-14
+D3,コンプレノ ヘルプ,CSVダウンロード画面の仕様リンク,https://help.kompreno3.agoop.net/CSV-287057c25b6d806e8148d60afe788b48,2026-12-14
+D4,八王子市 資料5-3 防災倉庫一覧,PDF pp.1～3、2025年3月1日。倉庫番号・種別・床面積・階等,https://www.city.hachioji.tokyo.jp/emergency/bousai/m12873/002/p007768_d/fil/05-03.pdf,2026-12-14
+D5,八王子市 資料5-4 災害対策用備蓄状況,PDF pp.1～2、2024年5月末。品目ごとの総量。対象20施設別の数量記載なし,https://www.city.hachioji.tokyo.jp/emergency/bousai/m12873/002/p007768_d/fil/05-04.pdf,2026-12-14
+D6,八王子市 資料5-2 応急時の飲料水確保水量及びミネラルウォーター備蓄量,PDF p.1。給水拠点と飲料水の集計を区別。CSV40も参照,https://www.city.hachioji.tokyo.jp/emergency/bousai/m12873/002/p007768_d/fil/05-02.pdf,2026-12-14
+D7,東京都教育委員会 学校危機管理マニュアル,PDF p.70 第3 事前の準備、物資の備蓄。都立学校の方針を個別在庫に換算しない,https://www.kyoiku.metro.tokyo.lg.jp/documents/d/kyoiku/00_integratedschoolcrisismanagementmanual_20260414_142700-pdf#page=70,2026-12-14
+D8,八王子市 風水害時 避難所運営マニュアル,2022年7月版 p.16。毛布は必要時1人1枚、食糧・飲料は自力調達困難時に必要最低限の提供。配布条件と在庫量を区別,https://www.city.hachioji.tokyo.jp/kurashi/kyoiku/003/012/p005667_d/fil/manyuaru202207.pdf,2026-12-14

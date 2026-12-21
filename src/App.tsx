@@ -2,40 +2,41 @@ import { useMemo, useState } from 'react';
 import { ArrowUpRight, Layers, MapPin, Navigation } from 'lucide-react';
 import {
   DEFAULT_SIMULATION_PARAMS,
-  DISASTER_INFO,
-  HACHIOJI_AREAS,
-  HACHIOJI_SHELTERS,
   PRESET_LOCATIONS,
-  TIME_SLOTS,
+  SCENARIO_CONDITIONS,
+  T11_DATA,
 } from './data/hachiojiData';
 import {
-  DisasterType,
   PresetLocation,
+  ScenarioConditionKey,
   SimulationParameters,
-  TimeSlotId,
 } from './types/simulation';
 import {
   getOccupancyMeta,
+  getOpeningStatusBadge,
   getRecommendedShelters,
-  runEvacuationSimulation,
+  runT11Simulation,
 } from './utils/simulationEngine';
 import { AppView, TopNav } from './components/TopNav';
 import { ShelterMap } from './components/ShelterMap';
 import { ShelterDetailPanel } from './components/ShelterDetailPanel';
+import { RouteComparisonView } from './components/RouteComparisonView';
 import { RecommendationView } from './components/RecommendationView';
 import { AuditView } from './components/AuditView';
-import { AssumptionsView } from './components/AssumptionsView';
+import { FacilitiesStockpileView } from './components/FacilitiesStockpileView';
 
 export default function App() {
   const [activeView, setActiveView] = useState<AppView>('map');
-  const [disaster, setDisaster] = useState<DisasterType>('earthquake');
-  const [timeSlot, setTimeSlot] = useState<TimeSlotId>('daytime');
+  const [conditionKey, setConditionKey] =
+    useState<ScenarioConditionKey>('基準_指定20施設');
+  const [selectedEventId, setSelectedEventId] = useState<string>('T2024_10');
   const [params, setParams] = useState<SimulationParameters>(
     DEFAULT_SIMULATION_PARAMS
   );
 
+  // Default highlight: 第四小学校 (demonstrates 0 evacuees opened in 2024 Typhoon 10 & 4/5/6 min test)
   const [selectedShelterId, setSelectedShelterId] = useState<string | null>(
-    's-gakuen'
+    'E1320100143111'
   );
   const [routeTargetShelterId, setRouteTargetShelterId] = useState<
     string | null
@@ -55,23 +56,16 @@ export default function App() {
   });
 
   const [isPickingLocation, setIsPickingLocation] = useState(false);
-  const [showAssignmentLines, setShowAssignmentLines] = useState(true);
   const [showWalkRadius, setShowWalkRadius] = useState(true);
+  const [showCensusMeshes, setShowCensusMeshes] = useState(false);
+  const [showFloodSpots, setShowFloodSpots] = useState(true);
+  const [showGmapTests, setShowGmapTests] = useState(true);
 
-  // Run full simulation reactively whenever scenario or parameters change
-  const { shelterResults, areaAssignments, summary } = useMemo(
-    () =>
-      runEvacuationSimulation(
-        disaster,
-        timeSlot,
-        HACHIOJI_SHELTERS,
-        HACHIOJI_AREAS,
-        params
-      ),
-    [disaster, timeSlot, params]
+  const { shelterResults, summary } = useMemo(
+    () => runT11Simulation(conditionKey, selectedEventId, params),
+    [conditionKey, selectedEventId, params]
   );
 
-  // Run recommendation logic reactively
   const { recommended, nearestAlternative } = useMemo(
     () =>
       getRecommendedShelters(
@@ -87,14 +81,15 @@ export default function App() {
 
   const selectedShelterResult = useMemo(
     () =>
-      shelterResults.find((r) => r.shelter.id === selectedShelterId) ?? null,
+      shelterResults.find((r) => r.shelter.commonId === selectedShelterId) ??
+      null,
     [shelterResults, selectedShelterId]
   );
 
   const sortedShelters = useMemo(() => {
     return [...shelterResults].sort((a, b) => {
-      if (a.isExcludedByFlood !== b.isExcludedByFlood) {
-        return a.isExcludedByFlood ? 1 : -1;
+      if (a.isCandidateInMode !== b.isCandidateInMode) {
+        return a.isCandidateInMode ? -1 : 1;
       }
       return (b.occupancyRate ?? -1) - (a.occupancyRate ?? -1);
     });
@@ -103,6 +98,8 @@ export default function App() {
   const walkRadiusMeters = Math.round(
     (5 * params.walkingSpeedMetersPerMin) / params.roadDetourFactor
   );
+
+  const activeCondMeta = SCENARIO_CONDITIONS.find((c) => c.key === conditionKey);
 
   const handleStartPickLocation = () => {
     setActiveView('map');
@@ -129,9 +126,9 @@ export default function App() {
     setRouteTargetShelterId(null);
   };
 
-  const handleInspectShelterOnMap = (shelterId: string) => {
-    setSelectedShelterId(shelterId);
-    setRouteTargetShelterId(shelterId);
+  const handleInspectShelterOnMap = (commonId: string) => {
+    setSelectedShelterId(commonId);
+    setRouteTargetShelterId(commonId);
     setActiveView('map');
     setFocusTrigger((n) => n + 1);
   };
@@ -153,116 +150,111 @@ export default function App() {
       {activeView === 'map' && (
         <main className="flex-1 min-h-0 flex flex-col lg:flex-row">
           {/* Left Control & Inspector Sidebar */}
-          <aside className="w-full lg:w-[390px] xl:w-[410px] bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col max-h-[48vh] lg:max-h-none overflow-y-auto shrink-0">
-            {/* F-01 Scenario Selector */}
-            <div className="p-4 border-b border-slate-200 space-y-3.5">
-              <div>
-                <div className="text-[11px] font-semibold text-slate-500 mb-1.5">
-                  災害シナリオ
-                </div>
-                <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg">
-                  {(['earthquake', 'flood'] as DisasterType[]).map((type) => {
-                    const active = disaster === type;
-                    return (
-                      <button
-                        key={type}
-                        type="button"
-                        onClick={() => setDisaster(type)}
-                        className={`py-1.5 px-3 text-xs font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                          active
-                            ? 'bg-white text-slate-900 shadow-xs'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        {type === 'earthquake' ? '地震（全施設対象）' : '洪水（浸水区域除外）'}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
+          <aside className="w-full lg:w-[400px] xl:w-[420px] bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col max-h-[50vh] lg:max-h-none overflow-y-auto shrink-0">
+            {/* Condition Selector (追加4 4 modes) */}
+            <div className="p-4 border-b border-slate-200 space-y-3">
               <div>
                 <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1.5">
-                  <span className="font-semibold">発災時間帯（平日パターン）</span>
+                  <span className="font-semibold">比較条件（RESAS 13時台）</span>
                   <span className="font-mono-tabular">
-                    避難率 {(params.evacuationRates[disaster] * 100).toFixed(0)}%
+                    仮定避難率 {(params.hypotheticalEvacuationRate * 100).toFixed(0)}%
                   </span>
                 </div>
-                <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100 rounded-lg">
-                  {TIME_SLOTS.map((slot) => {
-                    const active = timeSlot === slot.id;
+                <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg">
+                  {SCENARIO_CONDITIONS.map((cond) => {
+                    const active = conditionKey === cond.key;
                     return (
                       <button
-                        key={slot.id}
+                        key={cond.key}
                         type="button"
-                        onClick={() => setTimeSlot(slot.id)}
-                        className={`py-1.5 px-1.5 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                        onClick={() => setConditionKey(cond.key)}
+                        className={`py-1.5 px-2 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                           active
                             ? 'bg-white text-slate-900 shadow-xs'
                             : 'text-slate-600 hover:text-slate-900'
                         }`}
                       >
-                        {slot.label.split('（')[0]} {slot.range.slice(0, 2)}時
+                        {cond.shortLabel}
                       </button>
                     );
                   })}
                 </div>
                 <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
-                  {DISASTER_INFO[disaster].description}
+                  {activeCondMeta?.description}
                 </p>
               </div>
+
+              {/* Historical Opening Event Selector */}
+              <div className="space-y-1">
+                <label
+                  htmlFor="event-select"
+                  className="block text-[11px] font-semibold text-slate-500"
+                >
+                  重ね合わせる過去事例（開設実績「開」マーク）
+                </label>
+                <select
+                  id="event-select"
+                  value={selectedEventId}
+                  onChange={(e) => setSelectedEventId(e.target.value)}
+                  className="w-full text-xs bg-slate-50 border border-slate-200 rounded-md px-2.5 py-1.5 text-slate-800 focus:outline-none focus:border-slate-400"
+                >
+                  {T11_DATA.eventsMeta.map((ev) => (
+                    <option key={ev.id} value={ev.id}>
+                      {ev.name}（{ev.range}）
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
-            {/* Summary KPI Strip */}
+            {/* Summary KPI Strip (splittable vs unallocatable) */}
             <div className="grid grid-cols-4 divide-x divide-slate-200 border-b border-slate-200 bg-slate-50/70">
               <div className="p-2.5 text-center">
-                <div className="text-[10px] text-slate-500">推計避難者</div>
-                <div className="text-sm font-bold text-slate-900 font-mono-tabular mt-0.5">
-                  {summary.totalEstimatedEvacuees.toLocaleString()}
+                <div className="text-[10px] text-slate-500">配分可能滞留</div>
+                <div className="text-xs font-bold text-slate-900 font-mono-tabular mt-0.5">
+                  {summary.allocatableStayPop.toLocaleString()}
                 </div>
               </div>
               <div className="p-2.5 text-center">
-                <div className="text-[10px] text-emerald-700 font-medium">余力あり</div>
-                <div className="text-sm font-bold text-emerald-700 font-mono-tabular mt-0.5">
-                  {summary.availableCount}
-                  <span className="text-[10px] font-normal ml-0.5">ヶ所</span>
+                <div className="text-[10px] text-amber-800 font-medium">未配分合計</div>
+                <div className="text-xs font-bold text-amber-800 font-mono-tabular mt-0.5">
+                  {summary.unallocatableStayPop.toLocaleString()}
                 </div>
               </div>
               <div className="p-2.5 text-center">
-                <div className="text-[10px] text-amber-700 font-medium">混雑注意</div>
-                <div className="text-sm font-bold text-amber-700 font-mono-tabular mt-0.5">
-                  {summary.crowdedCount}
-                  <span className="text-[10px] font-normal ml-0.5">ヶ所</span>
+                <div className="text-[10px] text-emerald-700 font-medium">候補 / 余力</div>
+                <div className="text-xs font-bold text-emerald-700 font-mono-tabular mt-0.5">
+                  {summary.candidateCount}/{summary.availableCount}
                 </div>
               </div>
               <div className="p-2.5 text-center">
-                <div className="text-[10px] text-red-700 font-medium">満員超過</div>
-                <div className="text-sm font-bold text-red-700 font-mono-tabular mt-0.5">
+                <div className="text-[10px] text-red-700 font-medium">試算超過</div>
+                <div className="text-xs font-bold text-red-700 font-mono-tabular mt-0.5">
                   {summary.fullCount}
-                  <span className="text-[10px] font-normal ml-0.5">ヶ所</span>
+                  <span className="text-[10px] font-normal ml-0.5">件</span>
                 </div>
               </div>
             </div>
 
-            {/* Quick Origin & Recommendation Banner (F-06 preview) */}
-            <div className="p-4 border-b border-slate-200 space-y-2.5 bg-slate-50/40">
+            {/* Origin & Quick Recommendation Preview */}
+            <div className="p-3.5 border-b border-slate-200 space-y-2 bg-slate-50/40">
               <div className="flex items-center justify-between gap-2">
                 <div className="text-xs font-semibold text-slate-800 flex items-center gap-1.5 min-w-0">
                   <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                  <span className="truncate">現在地: {currentLocation.name}</span>
+                  <span className="truncate">起点: {currentLocation.name}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setActiveView('recommend')}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 hover:text-blue-800 whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <span>推薦一覧 ({recommended.length}件)</span>
+                  <span>推薦 ({recommended.length})</span>
                   <ArrowUpRight className="w-3.5 h-3.5" />
                 </button>
               </div>
 
               <select
-                aria-label="現在地プリセット選択"
+                aria-label="出発地点プリセット"
                 value={currentLocation.id ?? 'custom'}
                 onChange={(e) => {
                   const found = PRESET_LOCATIONS.find(
@@ -282,37 +274,35 @@ export default function App() {
                 ))}
               </select>
 
-              {recommended.length > 0 ? (
+              {recommended.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {recommended.map((rec) => (
                     <button
-                      key={rec.shelterResult.shelter.id}
+                      key={rec.shelterResult.shelter.commonId}
                       type="button"
                       onClick={() =>
-                        handleInspectShelterOnMap(rec.shelterResult.shelter.id)
+                        handleInspectShelterOnMap(
+                          rec.shelterResult.shelter.commonId
+                        )
                       }
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium bg-white border border-slate-200 hover:border-blue-400 rounded-md text-slate-800 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-white border border-slate-200 hover:border-blue-400 rounded-md text-slate-800 transition-colors cursor-pointer"
                     >
                       <Navigation className="w-3 h-3 text-blue-600 shrink-0" />
-                      <span className="truncate max-w-[140px]">
-                        {rec.shelterResult.shelter.name
-                          .replace('八王子市立', '')
-                          .replace('八王子市', '')}
+                      <span className="truncate max-w-[120px]">
+                        {rec.shelterResult.shelter.name}
                       </span>
                       <span className="font-mono-tabular text-emerald-700 font-semibold">
-                        {rec.walkingMinutes}分·{Math.round(rec.shelterResult.occupancyRate ?? 0)}%
+                        {rec.gmapTestMatch
+                          ? `${rec.gmapTestMatch.displayMinutes}分`
+                          : `${rec.walkingMinutes}分`}
                       </span>
                     </button>
                   ))}
                 </div>
-              ) : (
-                <p className="text-[11px] text-slate-500">
-                  徒歩5分以内に80%未満の避難所がありません。「推薦一覧」から最寄りの余力施設を確認できます。
-                </p>
               )}
             </div>
 
-            {/* Selected Shelter Detail OR Full Shelter List */}
+            {/* Selected Shelter Detail OR List */}
             {selectedShelterResult ? (
               <ShelterDetailPanel
                 result={selectedShelterResult}
@@ -325,39 +315,39 @@ export default function App() {
             ) : (
               <div className="flex-1 flex flex-col">
                 <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-[11px] font-semibold text-slate-600">
-                  <span>避難所一覧（充足率順 · ピン選択で詳細）</span>
-                  <span>{shelterResults.length}施設</span>
+                  <span>指定避難所一覧（20施設）</span>
+                  <span>候補 {summary.candidateCount}件</span>
                 </div>
                 <ul className="divide-y divide-slate-100">
                   {sortedShelters.map((res) => {
                     const meta = getOccupancyMeta(res.occupancyLevel);
+                    const openBadge = getOpeningStatusBadge(
+                      res.selectedEventRecord?.status
+                    );
                     return (
-                      <li key={res.shelter.id}>
+                      <li key={res.shelter.commonId}>
                         <button
                           type="button"
                           onClick={() => {
-                            setSelectedShelterId(res.shelter.id);
+                            setSelectedShelterId(res.shelter.commonId);
                             setFocusTrigger((n) => n + 1);
                           }}
                           className="w-full px-4 py-3 text-left hover:bg-slate-50 transition-colors flex items-center justify-between gap-3 cursor-pointer"
                         >
                           <div className="min-w-0">
                             <div className="text-xs font-semibold text-slate-900 truncate">
-                              {res.shelter.name}
+                              {res.shelter.displayNo}. {res.shelter.name}
                             </div>
-                            <div className="text-[11px] text-slate-500 font-mono-tabular mt-0.5 flex items-center gap-2">
-                              {res.isExcludedByFlood ? (
-                                <span>浸水想定区域内・開設対象外</span>
-                              ) : (
-                                <>
-                                  <span>
-                                    {res.estimatedEvacuees.toLocaleString()} /{' '}
-                                    {res.shelter.capacity.toLocaleString()}人
-                                  </span>
-                                  <span aria-hidden="true">·</span>
-                                  <span>備蓄 {res.stockpileStatusText}</span>
-                                </>
-                              )}
+                            <div className="text-[11px] text-slate-500 mt-0.5 flex flex-wrap items-center gap-1.5">
+                              <span>洪水 {res.shelter.cityFloodSymbol}</span>
+                              <span aria-hidden="true">·</span>
+                              <span className={openBadge.className}>
+                                {openBadge.shortLabel}
+                                {res.selectedEventRecord?.evacuees !== null &&
+                                res.selectedEventRecord?.evacuees !== undefined
+                                  ? `(${res.selectedEventRecord.evacuees}人)`
+                                  : ''}
+                              </span>
                             </div>
                           </div>
                           <div className="text-right shrink-0">
@@ -366,10 +356,10 @@ export default function App() {
                             >
                               {res.occupancyRate !== null
                                 ? `${res.occupancyRate.toFixed(0)}%`
-                                : '除外'}
+                                : '候補外'}
                             </div>
-                            <div className="text-[10px] text-slate-500">
-                              {meta.shortLabel}
+                            <div className="text-[10px] text-slate-400">
+                              定員 {res.shelter.capacity.toLocaleString()}
                             </div>
                           </div>
                         </button>
@@ -381,29 +371,18 @@ export default function App() {
             )}
           </aside>
 
-          {/* Main Interactive Map Area */}
+          {/* Main Interactive Map */}
           <section className="flex-1 relative min-h-[420px] lg:min-h-0">
-            {/* Map Layer Toggles */}
-            <div className="absolute top-3 right-3 z-10 bg-white/95 backdrop-blur-sm border border-slate-200 rounded-lg p-1.5 shadow-sm flex items-center gap-1.5">
-              <span className="text-[11px] text-slate-500 px-1.5 flex items-center gap-1">
+            {/* Layer Toggles */}
+            <div className="absolute top-3 right-3 z-10 bg-white/95 backdrop-blur-sm border border-slate-200 rounded-lg p-1.5 shadow-sm flex flex-wrap items-center gap-1">
+              <span className="text-[11px] text-slate-500 px-1 flex items-center gap-1">
                 <Layers className="w-3.5 h-3.5" />
-                <span>表示</span>
+                <span className="hidden sm:inline">レイヤー</span>
               </span>
               <button
                 type="button"
-                onClick={() => setShowAssignmentLines((v) => !v)}
-                className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
-                  showAssignmentLines
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                エリア割当線
-              </button>
-              <button
-                type="button"
                 onClick={() => setShowWalkRadius((v) => !v)}
-                className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors cursor-pointer ${
+                className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                   showWalkRadius
                     ? 'bg-blue-600 text-white'
                     : 'bg-slate-100 text-slate-600 hover:text-slate-900'
@@ -411,22 +390,55 @@ export default function App() {
               >
                 徒歩5分圏
               </button>
+              <button
+                type="button"
+                onClick={() => setShowFloodSpots((v) => !v)}
+                className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  showFloodSpots
+                    ? 'bg-amber-700 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                冠水注意(8)
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowGmapTests((v) => !v)}
+                className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  showGmapTests
+                    ? 'bg-sky-700 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                5分検証(9)
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowCensusMeshes((v) => !v)}
+                className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                  showCensusMeshes
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                国勢250m
+              </button>
             </div>
 
             <ShelterMap
               shelterResults={shelterResults}
-              areaAssignments={areaAssignments}
               selectedShelterId={selectedShelterId}
-              onSelectShelter={(id) => {
-                setSelectedShelterId(id);
+              onSelectShelter={(commonId) => {
+                setSelectedShelterId(commonId);
                 setRouteTargetShelterId(null);
               }}
-              disaster={disaster}
               currentLocation={currentLocation}
               isPickingLocation={isPickingLocation}
               onPickLocation={handlePickLocationOnMap}
-              showAssignmentLines={showAssignmentLines}
               showWalkRadius={showWalkRadius}
+              showCensusMeshes={showCensusMeshes}
+              showFloodSpots={showFloodSpots}
+              showGmapTests={showGmapTests}
               routeTargetShelterId={routeTargetShelterId}
               walkRadiusMeters={walkRadiusMeters}
               focusTrigger={focusTrigger}
@@ -435,10 +447,12 @@ export default function App() {
         </main>
       )}
 
+      {activeView === 'routes' && <RouteComparisonView />}
+
       {activeView === 'recommend' && (
         <RecommendationView
-          disaster={disaster}
-          timeSlot={timeSlot}
+          conditionKey={conditionKey}
+          selectedEventId={selectedEventId}
           currentLocation={currentLocation}
           onSelectPresetLocation={handleSelectPresetLocation}
           onStartPickOnMap={handleStartPickLocation}
@@ -450,18 +464,22 @@ export default function App() {
 
       {activeView === 'audit' && (
         <AuditView
-          disaster={disaster}
-          timeSlot={timeSlot}
-          areaAssignments={areaAssignments}
+          conditionKey={conditionKey}
+          onChangeCondition={setConditionKey}
+          selectedEventId={selectedEventId}
+          onChangeEventId={setSelectedEventId}
           shelterResults={shelterResults}
           summary={summary}
-          evacuationRate={params.evacuationRates[disaster]}
+          params={params}
+          onChangeParams={setParams}
           onSelectShelterOnMap={handleInspectShelterOnMap}
         />
       )}
 
-      {activeView === 'assumptions' && (
-        <AssumptionsView params={params} onChangeParams={setParams} />
+      {activeView === 'facilities' && (
+        <FacilitiesStockpileView
+          onSelectShelterOnMap={handleInspectShelterOnMap}
+        />
       )}
     </div>
   );
