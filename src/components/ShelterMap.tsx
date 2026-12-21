@@ -1,7 +1,11 @@
 import { useEffect, useImperativeHandle, useRef, Ref } from 'react';
 import L from 'leaflet';
 import { ShelterSimulationResult } from '../types/simulation';
-import { HACHIOJI_STATION_CENTER } from '../data/hachiojiData';
+import {
+  HACHIOJI_CITY_BOUNDS,
+  HACHIOJI_STATION_CENTER,
+  MAP_MAX_BOUNDS,
+} from '../data/hachiojiData';
 import { CROWD_META, getCrowdLevel } from '../utils/displayLabels';
 import { attachGoogleLikeGestures } from '../utils/mapGestures';
 
@@ -119,7 +123,16 @@ export function ShelterMap({
       // ダブルタップ・ダブルクリックは mapGestures で処理する
       doubleClickZoom: false,
       inertia: true,
+      // 八王子市とその周辺の外へは動かせない(端で止める)
+      maxBounds: MAP_MAX_BOUNDS,
+      maxBoundsViscosity: 1,
     });
+
+    // 縮小の下限: 画面に八王子市全体が収まる倍率。画面の大きさが変わったら計算し直す
+    const updateMinZoom = () => {
+      map.setMinZoom(map.getBoundsZoom(HACHIOJI_CITY_BOUNDS));
+    };
+    updateMinZoom();
 
     // 下のパネルに隠れないよう、出典表示は右上(上部バーの下)に置く
     L.control.attribution({ position: 'topright' }).addTo(map);
@@ -140,7 +153,10 @@ export function ShelterMap({
     const detach = attachGoogleLikeGestures(map);
 
     // コンテナの大きさが変わったら(画面回転など)地図を合わせる
-    const ro = new ResizeObserver(() => map.invalidateSize());
+    const ro = new ResizeObserver(() => {
+      map.invalidateSize();
+      updateMinZoom();
+    });
     ro.observe(containerRef.current);
 
     return () => {
