@@ -56,3 +56,31 @@
   background: transparent;
   border: none;
 }
+
+/* 一般向け画面: ページ全体はスクロールさせず、地図だけを動かす */
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.leaflet-container {
+  touch-action: none;
+}
+
+/* +/- のズームボタンは PC だけ表示する(スマホはピンチで操作) */
+.leaflet-control-zoom {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .leaflet-control-zoom {
+    display: block;
+  }
+}
+
+/* 出典表示を上部バーの下に出す */
+.leaflet-top.leaflet-right {
+  top: 112px;
+}
