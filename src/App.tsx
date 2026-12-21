@@ -335,9 +335,8 @@ export default function App() {
       <MenuDrawer
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
-        conditionKey={conditionKey}
-        onChangeCondition={setConditionKey}
         shelterResults={shelterResults}
+        origin={origin}
         params={params}
         onSelectShelter={selectShelter}
       />
